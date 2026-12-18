@@ -21,6 +21,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.koin.mp.KoinPlatform
 import org.onedroid.radiowave.app.utils.AppPreferences
+import org.onedroid.radiowave.presentation.news.NewsSpeechTextNormalizer
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.min
@@ -126,12 +127,13 @@ actual class NewsSpeechController actual constructor(context: Any) {
         stop()
         completion = onDone
 
+        val preparedText = NewsSpeechTextNormalizer.prepare(text)
         if (engineManager.isInstalled()) {
-            speakWithOptionalEngine(text)
+            speakWithOptionalEngine(preparedText)
         } else if (!ready) {
-            pendingText = text
+            pendingText = preparedText
         } else {
-            speakSystemNow(text)
+            speakSystemNow(preparedText)
         }
     }
 
