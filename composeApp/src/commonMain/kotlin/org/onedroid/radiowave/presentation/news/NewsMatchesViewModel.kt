@@ -232,7 +232,7 @@ class NewsMatchesViewModel(
             }
             append("…")
         }
-        speechController.speak(NewsSpeechTextNormalizer.prepare(spokenText)) {
+        speechController.speak(spokenText) {
             viewModelScope.launch {
                 if (!isReading || isSpeechPaused) return@launch
                 // Read chronologically: move from the oldest item (last index)
