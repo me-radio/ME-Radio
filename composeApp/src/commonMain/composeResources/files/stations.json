@@ -174,7 +174,7 @@
     "name": "راديو زمان",
     "frequency": "000",
     "category": "اغاني",
-    "stream": "https://stream.radiojar.com/6suq71hpwtzuv"
+    "stream": "https://sawtelghad.org:8010/;"
   },
   {
     "id": "umm-kulthum",
@@ -182,6 +182,13 @@
     "frequency": "000",
     "category": "اغاني",
     "stream": "https://stream-281.surfernetwork.com/zsgrfxg71s8uv?zt=eyJhbGciOiJIUzI1NiJ9.eyJzdHJlYW0iOiJ6c2dyZnhnNzFzOHV2IiwiaG9zdCI6InN0cmVhbS0yODEuc3VyZmVybmV0d29yay5jb20iLCJydHRsIjo1LCJqdGkiOiJBWkdfSE11NVRJNjFON0NZc2tpUHFBIiwiaWF0IjoxNzkxNzk2MDcyLCJleHAiOjE3OTE3OTYxMzJ9.AUI5QnoS3pV7JEIUSABQillJZ53nbqv4072vu9lJ9GM"
+  },
+  {
+    "id": "radio-zaman",
+    "name": "موسيقى هادئة",
+    "frequency": "000",
+    "category": "اغاني",
+    "stream": "https://stream-179.surfernetwork.com/689zc32y4x8uv?zt=eyJhbGciOiJIUzI1NiJ9.eyJzdHJlYW0iOiI2ODl6YzMyeTR4OHV2IiwiaG9zdCI6InN0cmVhbS0xNzkuc3VyZmVybmV0d29yay5jb20iLCJydHRsIjo1LCJqdGkiOiJULTNlUWVVZVRmRzVQQnJiUFduQWRnIiwiaWF0IjoxNzk3NjA4MjczLCJleHAiOjE3OTc2MDgzMzN9.cP6CyAqeg8sGOEm7MmwBcqoPByNMHCfwZ2_dWyefc6E"
   },
   {
     "id": "alarabiya-news",
