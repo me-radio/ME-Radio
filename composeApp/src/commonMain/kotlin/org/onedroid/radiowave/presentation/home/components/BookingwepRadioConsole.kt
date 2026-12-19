@@ -223,39 +223,50 @@ fun BookingwepRadioConsole(
                             fontWeight = FontWeight.Bold
                         )
                     }
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(
-                            Modifier.size(6.dp).clip(CircleShape)
-                                .background(if (isPlaying) RadioRed else Color(0xFF687386))
-                        )
-                        Spacer(Modifier.width(5.dp))
-                        Text(
-                            when {
-                                isTuning -> "TUNING"
-                                isPlaying -> "LIVE"
-                                playable -> "READY"
-                                else -> "NO LINK"
-                            },
-                            color = if (isPlaying) RadioRed else Color(0xFF9BA5B2),
-                            fontSize = 9.sp,
-                            fontWeight = FontWeight.Bold,
-                            letterSpacing = 1.sp
-                        )
-                    }
-                }
-                if (sleepTimerText != null) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(top = 5.dp),
-                        horizontalArrangement = Arrangement.End,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            "SLEEP TIMER  •  $sleepTimerText",
-                            color = RadioGoldLight,
-                            fontSize = 9.sp,
-                            fontWeight = FontWeight.Bold,
-                            letterSpacing = 1.sp
-                        )
+                    Column(horizontalAlignment = Alignment.End) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(
+                                Modifier.size(6.dp).clip(CircleShape)
+                                    .background(if (isPlaying) RadioRed else Color(0xFF687386))
+                            )
+                            Spacer(Modifier.width(5.dp))
+                            Text(
+                                when {
+                                    isTuning -> "TUNING"
+                                    isPlaying -> "LIVE"
+                                    playable -> "READY"
+                                    else -> "NO LINK"
+                                },
+                                color = if (isPlaying) RadioRed else Color(0xFF9BA5B2),
+                                fontSize = 9.sp,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 1.sp
+                            )
+                        }
+                        if (sleepTimerText != null) {
+                            Surface(
+                                modifier = Modifier.padding(top = 4.dp),
+                                shape = RoundedCornerShape(3.dp),
+                                color = Color(0xFF090405),
+                                border = BorderStroke(1.dp, RadioRed.copy(alpha = .55f)),
+                                shadowElevation = 3.dp
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(horizontal = 5.dp, vertical = 3.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally
+                                ) {
+                                    Text(
+                                        "SLEEP",
+                                        color = RadioRed.copy(alpha = .8f),
+                                        fontSize = 6.sp,
+                                        fontWeight = FontWeight.Black,
+                                        letterSpacing = 1.2.sp
+                                    )
+                                    Spacer(Modifier.height(2.dp))
+                                    SevenSegmentFrequency(sleepTimerText, compact = true)
+                                }
+                            }
+                        }
                     }
                 }
 
@@ -582,7 +593,7 @@ private fun RadioControl(
 
 
 @Composable
-private fun SevenSegmentFrequency(value: String) {
+private fun SevenSegmentFrequency(value: String, compact: Boolean = false) {
     val patterns = mapOf(
         '0' to setOf("a", "b", "c", "d", "e", "f"),
         '1' to setOf("b", "c"),
@@ -597,22 +608,40 @@ private fun SevenSegmentFrequency(value: String) {
         '-' to setOf("g")
     )
 
+    val digitWidth = if (compact) 9.dp else 25.dp
+    val digitHeight = if (compact) 18.dp else 48.dp
     Row(
-        horizontalArrangement = Arrangement.spacedBy(3.dp),
+        horizontalArrangement = Arrangement.spacedBy(if (compact) 1.dp else 3.dp),
         verticalAlignment = Alignment.Bottom
     ) {
         value.forEach { character ->
-            if (character == '.') {
-                Box(
-                    modifier = Modifier
-                        .padding(start = 1.dp, end = 2.dp, bottom = 5.dp)
-                        .size(6.dp)
-                        .clip(CircleShape)
-                        .background(RadioRed)
-                )
+            if (character == ':' || character == '.') {
+                if (character == ':') {
+                    Column(
+                        modifier = Modifier.height(digitHeight).padding(horizontal = if (compact) 1.dp else 2.dp),
+                        verticalArrangement = Arrangement.SpaceEvenly,
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        repeat(2) {
+                            Box(
+                                Modifier.size(if (compact) 2.dp else 4.dp)
+                                    .clip(CircleShape)
+                                    .background(RadioRed)
+                            )
+                        }
+                    }
+                } else {
+                    Box(
+                        modifier = Modifier
+                            .padding(start = 1.dp, end = 2.dp, bottom = if (compact) 2.dp else 5.dp)
+                            .size(if (compact) 3.dp else 6.dp)
+                            .clip(CircleShape)
+                            .background(RadioRed)
+                    )
+                }
             } else {
                 val activeSegments = patterns[character] ?: emptySet()
-                Canvas(modifier = Modifier.size(width = 25.dp, height = 48.dp)) {
+                Canvas(modifier = Modifier.size(width = digitWidth, height = digitHeight)) {
                     val w = size.width
                     val h = size.height
                     val t = w * .17f
