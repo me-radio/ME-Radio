@@ -19,6 +19,7 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.BottomSheetScaffold
 import androidx.compose.material3.Button
@@ -64,7 +65,7 @@ import org.onedroid.radiowave.app.theme.compactFeedWidth
 import org.onedroid.radiowave.app.theme.extraSmall
 import org.onedroid.radiowave.app.theme.medium
 import org.onedroid.radiowave.app.theme.small
-import org.onedroid.radiowave.app.utils.shareLink
+import org.onedroid.radiowave.app.utils.cancelSleepTimer\nimport org.onedroid.radiowave.app.utils.closeAppNow\nimport org.onedroid.radiowave.app.utils.scheduleSleepTimer\nimport org.onedroid.radiowave.app.utils.shareLink
 import org.onedroid.radiowave.domain.Radio
 import org.onedroid.radiowave.presentation.home.components.ErrorMsgView
 import org.onedroid.radiowave.presentation.home.components.Feed
@@ -178,10 +179,7 @@ fun HomeScreen(
                         viewModel.saveRadio(it)
                     },
                     onRetryClick = viewModel::retrySelectedRadio,
-                    onCloseClick = {
-                        viewModel.closePlayer()
-                        scope.launch { bottomSheetState.bottomSheetState.hide() }
-                    },
+                    onCloseClick = { showExitOptions = true },
                     onNewsClick = { rootNavController.navigate(Route.NewsMatches("news")) },
                     onMatchesClick = { rootNavController.navigate(Route.NewsMatches("matches")) },
                     onSettingsClick = { }
@@ -201,6 +199,94 @@ fun HomeScreen(
                 CircularProgressIndicator(color = Color(0xFFC5A059))
             }
         }
+    }
+
+
+    if (showExitOptions) {
+        AlertDialog(
+            onDismissRequest = { showExitOptions = false },
+            title = { Text("إغلاق ME Radio") },
+            text = { Text("اختر إغلاق التطبيق الآن أو تشغيل مؤقت النوم.") },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showExitOptions = false
+                        closeAppNow()
+                    }
+                ) {
+                    Text("إغلاق التطبيق")
+                }
+            },
+            dismissButton = {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(
+                        onClick = {
+                            showExitOptions = false
+                            showSleepTimerOptions = true
+                        }
+                    ) {
+                        Text("مؤقت النوم")
+                    }
+                    TextButton(onClick = { showExitOptions = false }) {
+                        Text("رجوع")
+                    }
+                }
+            },
+            containerColor = Color(0xFF142641),
+            titleContentColor = Color(0xFFE8CC8B),
+            textContentColor = Color(0xFFF5F0E6)
+        )
+    }
+
+    if (showSleepTimerOptions) {
+        val timerOptions = listOf(
+            15 to "15 دقيقة",
+            30 to "30 دقيقة",
+            45 to "45 دقيقة",
+            60 to "ساعة واحدة",
+            90 to "ساعة ونصف",
+            120 to "ساعتان"
+        )
+        AlertDialog(
+            onDismissRequest = { showSleepTimerOptions = false },
+            title = { Text("مؤقت النوم") },
+            text = {
+                Column {
+                    Text(
+                        "سيستمر الصوت حتى انتهاء المدة، ثم يتوقف التشغيل ويُغلق التطبيق تلقائيًا.",
+                        modifier = Modifier.padding(bottom = 8.dp)
+                    )
+                    timerOptions.forEach { (minutes, label) ->
+                        TextButton(
+                            modifier = Modifier.fillMaxWidth(),
+                            onClick = {
+                                scheduleSleepTimer(minutes)
+                                showSleepTimerOptions = false
+                            }
+                        ) {
+                            Text(label, color = Color(0xFFE8CC8B))
+                        }
+                    }
+                    TextButton(
+                        modifier = Modifier.fillMaxWidth(),
+                        onClick = {
+                            cancelSleepTimer()
+                            showSleepTimerOptions = false
+                        }
+                    ) {
+                        Text("إلغاء المؤقت الحالي", color = Color(0xFFFF8A80))
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showSleepTimerOptions = false }) {
+                    Text("رجوع")
+                }
+            },
+            containerColor = Color(0xFF142641),
+            titleContentColor = Color(0xFFE8CC8B),
+            textContentColor = Color(0xFFF5F0E6)
+        )
     }
 
     if (viewModel.isAboutDialogShowing) {
