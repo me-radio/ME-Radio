@@ -20,6 +20,7 @@ interface PlayerRepository {
         isTuning: Boolean,
         playerMessage: String?,
         isAutoSearch: Boolean,
+        sleepTimerText: String?,
         onCategoryClick: (String) -> Unit,
         onFavoritesClick: () -> Unit,
         onStationClick: (Radio) -> Unit,
