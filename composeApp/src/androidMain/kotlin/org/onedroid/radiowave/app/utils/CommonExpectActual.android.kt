@@ -26,6 +26,8 @@ fun setActivityProvider(provider: () -> Activity) {
 
 private const val SLEEP_TIMER_REQUEST_CODE = 7419
 private const val SLEEP_TIMER_ACTION = "org.onedroid.radiowave.action.SLEEP_TIMER_FINISHED"
+private const val SLEEP_TIMER_PREFS = "me_radio_sleep_timer"
+private const val SLEEP_TIMER_END_KEY = "end_time_millis"
 
 actual fun closeAppNow() {
     val activity = activityProvider.invoke()
@@ -44,6 +46,10 @@ actual fun scheduleSleepTimer(minutes: Int) {
     val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
     val pendingIntent = sleepTimerPendingIntent(context)
     val triggerAt = SystemClock.elapsedRealtime() + minutes * 60_000L
+    context.getSharedPreferences(SLEEP_TIMER_PREFS, Context.MODE_PRIVATE)
+        .edit()
+        .putLong(SLEEP_TIMER_END_KEY, System.currentTimeMillis() + minutes * 60_000L)
+        .apply()
     if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.M) {
         alarmManager.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, triggerAt, pendingIntent)
     } else {
@@ -58,6 +64,21 @@ actual fun cancelSleepTimer() {
     val pendingIntent = sleepTimerPendingIntent(context)
     alarmManager.cancel(pendingIntent)
     pendingIntent.cancel()
+    context.getSharedPreferences(SLEEP_TIMER_PREFS, Context.MODE_PRIVATE)
+        .edit()
+        .remove(SLEEP_TIMER_END_KEY)
+        .apply()
+}
+
+actual fun getSleepTimerRemainingMillis(): Long {
+    val activity = activityProvider.invoke()
+    val prefs = activity.applicationContext.getSharedPreferences(SLEEP_TIMER_PREFS, Context.MODE_PRIVATE)
+    val endTime = prefs.getLong(SLEEP_TIMER_END_KEY, 0L)
+    val remaining = (endTime - System.currentTimeMillis()).coerceAtLeast(0L)
+    if (remaining == 0L && endTime != 0L) {
+        prefs.edit().remove(SLEEP_TIMER_END_KEY).apply()
+    }
+    return remaining
 }
 
 private fun sleepTimerPendingIntent(context: Context): PendingIntent {
