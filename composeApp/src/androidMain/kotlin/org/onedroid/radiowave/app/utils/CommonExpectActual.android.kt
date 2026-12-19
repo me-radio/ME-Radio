@@ -37,6 +37,11 @@ actual fun closeAppNow() {
     context.stopService(Intent(context, org.onedroid.radiowave.app.player.RadioPlaybackService::class.java))
     context.stopService(Intent(context, org.onedroid.radiowave.app.speech.NewsPlaybackService::class.java))
     activity.finishAndRemoveTask()
+
+    // MediaSession controllers can keep the process alive after the activity
+    // and started services are stopped. This explicit exit is only used after
+    // the user chooses "Close app".
+    android.os.Process.killProcess(android.os.Process.myPid())
 }
 
 actual fun scheduleSleepTimer(minutes: Int) {
