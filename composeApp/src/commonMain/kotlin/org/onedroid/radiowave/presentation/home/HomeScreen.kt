@@ -38,7 +38,6 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -114,7 +113,6 @@ fun HomeScreen(
     val radiosSize = uniqueRadios.size
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
     val bottomSheetState = rememberBottomSheetScaffoldState()
-    val scope = rememberCoroutineScope()
     val urlHandler = LocalUriHandler.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val deviceConfiguration = LocalConfiguration.current
