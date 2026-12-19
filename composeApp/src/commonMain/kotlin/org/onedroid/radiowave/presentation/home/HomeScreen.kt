@@ -69,6 +69,7 @@ import org.onedroid.radiowave.app.theme.medium
 import org.onedroid.radiowave.app.theme.small
 import org.onedroid.radiowave.app.utils.cancelSleepTimer
 import org.onedroid.radiowave.app.utils.closeAppNow
+import org.onedroid.radiowave.app.utils.getSleepTimerRemainingMillis
 import org.onedroid.radiowave.app.utils.scheduleSleepTimer
 import org.onedroid.radiowave.app.utils.shareLink
 import org.onedroid.radiowave.domain.Radio
@@ -121,6 +122,17 @@ fun HomeScreen(
     val useWideRadioLayout = deviceConfiguration.screenWidthDp >= 700 && deviceConfiguration.screenHeightDp <= 650
     var showExitOptions by remember { mutableStateOf(false) }
     var showSleepTimerOptions by remember { mutableStateOf(false) }
+    var sleepTimerRemainingMillis by remember { mutableStateOf(0L) }
+
+    LaunchedEffect(Unit) {
+        while (true) {
+            sleepTimerRemainingMillis = getSleepTimerRemainingMillis()
+            delay(1_000L)
+        }
+    }
+    val sleepTimerText = sleepTimerRemainingMillis
+        .takeIf { it > 0L }
+        ?.let(::formatSleepTimerCountdown)
 
     // The initial catalog load happens in ViewModel init. Skip the first
     // ON_RESUME event to avoid duplicate startup requests, then refresh every
@@ -168,6 +180,7 @@ fun HomeScreen(
                     isTuning = viewModel.isTuning,
                     playerMessage = viewModel.playerMessage,
                     isAutoSearch = viewModel.isAutoSearch,
+                    sleepTimerText = sleepTimerText,
                     onCategoryClick = viewModel::selectCategory,
                     onFavoritesClick = viewModel::toggleFavoritesOnly,
                     onStationClick = viewModel::selectedRadio,
@@ -301,6 +314,18 @@ fun HomeScreen(
         )
     }
 
+}
+
+private fun formatSleepTimerCountdown(remainingMillis: Long): String {
+    val totalSeconds = (remainingMillis + 999L) / 1_000L
+    val hours = totalSeconds / 3_600L
+    val minutes = (totalSeconds % 3_600L) / 60L
+    val seconds = totalSeconds % 60L
+    return if (hours > 0L) {
+        "${hours.toString().padStart(2, '0')}:${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}"
+    } else {
+        "${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}"
+    }
 }
 
 @Composable
