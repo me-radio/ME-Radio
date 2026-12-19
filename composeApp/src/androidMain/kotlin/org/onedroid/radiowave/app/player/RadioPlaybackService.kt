@@ -297,5 +297,9 @@ class SleepTimerReceiver : BroadcastReceiver() {
         activityManager.appTasks.forEach { task ->
             runCatching { task.finishAndRemoveTask() }
         }
+
+        // Ensure the playback/media-session process cannot keep running after
+        // the sleep timer has completed and all app tasks have been removed.
+        android.os.Process.killProcess(android.os.Process.myPid())
     }
 }
