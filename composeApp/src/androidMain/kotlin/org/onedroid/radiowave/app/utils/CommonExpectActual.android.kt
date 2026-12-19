@@ -5,7 +5,6 @@ import android.app.AlarmManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
-import android.os.SystemClock
 
 actual fun shareLink(url: String) {
     val sendIntent = Intent(Intent.ACTION_SEND).apply {
@@ -50,16 +49,29 @@ actual fun scheduleSleepTimer(minutes: Int) {
     val context = activity.applicationContext
     val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
     val pendingIntent = sleepTimerPendingIntent(context)
-    val triggerAt = SystemClock.elapsedRealtime() + minutes * 60_000L
+    // Use an exact wall-clock alarm so Doze cannot delay timer expiry.
+    // setAndAllowWhileIdle() is inexact and may fire after the countdown reaches zero.
+    val triggerAt = System.currentTimeMillis() + minutes * 60_000L
     context.getSharedPreferences(SLEEP_TIMER_PREFS, Context.MODE_PRIVATE)
         .edit()
-        .putLong(SLEEP_TIMER_END_KEY, System.currentTimeMillis() + minutes * 60_000L)
+        .putLong(SLEEP_TIMER_END_KEY, triggerAt)
         .apply()
-    if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.M) {
-        alarmManager.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, triggerAt, pendingIntent)
-    } else {
-        alarmManager.set(AlarmManager.ELAPSED_REALTIME_WAKEUP, triggerAt, pendingIntent)
-    }
+
+    val showIntent = PendingIntent.getActivity(
+        context,
+        SLEEP_TIMER_REQUEST_CODE + 1,
+        Intent(context, org.onedroid.radiowave.MainActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+        PendingIntent.FLAG_UPDATE_CURRENT or (
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.M) {
+                PendingIntent.FLAG_IMMUTABLE
+            } else 0
+        )
+    )
+    alarmManager.setAlarmClock(
+        AlarmManager.AlarmClockInfo(triggerAt, showIntent),
+        pendingIntent
+    )
 }
 
 actual fun cancelSleepTimer() {
