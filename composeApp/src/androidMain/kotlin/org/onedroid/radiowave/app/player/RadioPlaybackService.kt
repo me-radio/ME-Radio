@@ -1,5 +1,8 @@
 package org.onedroid.radiowave.app.player
 
+import android.app.ActivityManager
+import android.content.BroadcastReceiver
+import android.content.Context
 import android.content.Intent
 import android.os.Handler
 import android.os.Looper
@@ -270,5 +273,25 @@ class RadioPlaybackService : MediaLibraryService() {
 
     private companion object {
         val RETRY_DELAYS_MS = longArrayOf(2_000L, 4_000L, 8_000L, 15_000L, 30_000L)
+    }
+}
+
+
+/**
+ * Fired by AlarmManager when the sleep timer expires, including while the
+ * device is idle. Stops both playback services and removes the app task.
+ */
+class SleepTimerReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent?) {
+        context.stopService(Intent(context, RadioPlaybackService::class.java))
+        context.stopService(
+            Intent(context, org.onedroid.radiowave.app.speech.NewsPlaybackService::class.java)
+        )
+
+        val activityManager =
+            context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+        activityManager.appTasks.forEach { task ->
+            runCatching { task.finishAndRemoveTask() }
+        }
     }
 }
