@@ -1,6 +1,9 @@
 package org.onedroid.radiowave.app.utils
 
 import android.app.Activity
+import android.app.AlarmManager
+import android.app.PendingIntent
+import android.content.Context
 import android.content.Intent
 
 actual fun shareLink(url: String) {
@@ -18,4 +21,48 @@ private var activityProvider: () -> Activity = {
 
 fun setActivityProvider(provider: () -> Activity) {
     activityProvider = provider
+}
+
+private const val SLEEP_TIMER_REQUEST_CODE = 7419
+private const val SLEEP_TIMER_ACTION = "org.onedroid.radiowave.action.SLEEP_TIMER_FINISHED"
+
+actual fun closeAppNow() {
+    val activity = activityProvider.invoke()
+    val context = activity.applicationContext
+    context.stopService(Intent(context, org.onedroid.radiowave.app.player.RadioPlaybackService::class.java))
+    context.stopService(Intent(context, org.onedroid.radiowave.app.speech.NewsPlaybackService::class.java))
+    activity.finishAndRemoveTask()
+}
+
+actual fun scheduleSleepTimer(minutes: Int) {
+    require(minutes > 0) { "Sleep timer duration must be positive" }
+    val activity = activityProvider.invoke()
+    val context = activity.applicationContext
+    val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+    val pendingIntent = sleepTimerPendingIntent(context)
+    val triggerAt = System.currentTimeMillis() + minutes * 60_000L
+    if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.M) {
+        alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pendingIntent)
+    } else {
+        alarmManager.set(AlarmManager.RTC_WAKEUP, triggerAt, pendingIntent)
+    }
+}
+
+actual fun cancelSleepTimer() {
+    val activity = activityProvider.invoke()
+    val context = activity.applicationContext
+    val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+    val pendingIntent = sleepTimerPendingIntent(context)
+    alarmManager.cancel(pendingIntent)
+    pendingIntent.cancel()
+}
+
+private fun sleepTimerPendingIntent(context: Context): PendingIntent {
+    val intent = Intent(context, org.onedroid.radiowave.app.player.SleepTimerReceiver::class.java)
+        .setAction(SLEEP_TIMER_ACTION)
+    val flags = PendingIntent.FLAG_UPDATE_CURRENT or
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.M) {
+            PendingIntent.FLAG_IMMUTABLE
+        } else 0
+    return PendingIntent.getBroadcast(context, SLEEP_TIMER_REQUEST_CODE, intent, flags)
 }
