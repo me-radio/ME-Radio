@@ -63,9 +63,10 @@ actual fun cancelSleepTimer() {
 private fun sleepTimerPendingIntent(context: Context): PendingIntent {
     val intent = Intent(context, org.onedroid.radiowave.app.player.SleepTimerReceiver::class.java)
         .setAction(SLEEP_TIMER_ACTION)
-    val flags = PendingIntent.FLAG_UPDATE_CURRENT or
+    val flags = PendingIntent.FLAG_UPDATE_CURRENT or (
         if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.M) {
             PendingIntent.FLAG_IMMUTABLE
         } else 0
+    )
     return PendingIntent.getBroadcast(context, SLEEP_TIMER_REQUEST_CODE, intent, flags)
 }
