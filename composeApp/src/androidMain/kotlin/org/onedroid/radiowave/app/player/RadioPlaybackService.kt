@@ -283,6 +283,10 @@ class RadioPlaybackService : MediaLibraryService() {
  */
 class SleepTimerReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent?) {
+        context.getSharedPreferences("me_radio_sleep_timer", Context.MODE_PRIVATE)
+            .edit()
+            .remove("end_time_millis")
+            .apply()
         context.stopService(Intent(context, RadioPlaybackService::class.java))
         context.stopService(
             Intent(context, org.onedroid.radiowave.app.speech.NewsPlaybackService::class.java)
