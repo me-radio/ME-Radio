@@ -7,3 +7,5 @@ expect fun closeAppNow()
 expect fun scheduleSleepTimer(minutes: Int)
 
 expect fun cancelSleepTimer()
+
+expect fun getSleepTimerRemainingMillis(): Long
