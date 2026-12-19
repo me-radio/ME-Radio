@@ -69,6 +69,7 @@ fun BookingwepRadioConsole(
     isTuning: Boolean,
     playerMessage: String?,
     isAutoSearch: Boolean,
+    sleepTimerText: String? = null,
     categories: List<String>,
     selectedCategory: String,
     onCategoryClick: (String) -> Unit,
@@ -236,6 +237,21 @@ fun BookingwepRadioConsole(
                                 else -> "NO LINK"
                             },
                             color = if (isPlaying) RadioRed else Color(0xFF9BA5B2),
+                            fontSize = 9.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 1.sp
+                        )
+                    }
+                }
+                if (sleepTimerText != null) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(top = 5.dp),
+                        horizontalArrangement = Arrangement.End,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            "SLEEP TIMER  •  $sleepTimerText",
+                            color = RadioGoldLight,
                             fontSize = 9.sp,
                             fontWeight = FontWeight.Bold,
                             letterSpacing = 1.sp
