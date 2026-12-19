@@ -38,6 +38,8 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -117,6 +119,8 @@ fun HomeScreen(
     val lifecycleOwner = LocalLifecycleOwner.current
     val deviceConfiguration = LocalConfiguration.current
     val useWideRadioLayout = deviceConfiguration.screenWidthDp >= 700 && deviceConfiguration.screenHeightDp <= 650
+    var showExitOptions by remember { mutableStateOf(false) }
+    var showSleepTimerOptions by remember { mutableStateOf(false) }
 
     // The initial catalog load happens in ViewModel init. Skip the first
     // ON_RESUME event to avoid duplicate startup requests, then refresh every
