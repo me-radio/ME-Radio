@@ -5,6 +5,7 @@ import android.app.AlarmManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.os.SystemClock
 
 actual fun shareLink(url: String) {
     val sendIntent = Intent(Intent.ACTION_SEND).apply {
@@ -29,6 +30,8 @@ private const val SLEEP_TIMER_ACTION = "org.onedroid.radiowave.action.SLEEP_TIME
 actual fun closeAppNow() {
     val activity = activityProvider.invoke()
     val context = activity.applicationContext
+    val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+    alarmManager.cancel(sleepTimerPendingIntent(context))
     context.stopService(Intent(context, org.onedroid.radiowave.app.player.RadioPlaybackService::class.java))
     context.stopService(Intent(context, org.onedroid.radiowave.app.speech.NewsPlaybackService::class.java))
     activity.finishAndRemoveTask()
@@ -40,11 +43,11 @@ actual fun scheduleSleepTimer(minutes: Int) {
     val context = activity.applicationContext
     val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
     val pendingIntent = sleepTimerPendingIntent(context)
-    val triggerAt = System.currentTimeMillis() + minutes * 60_000L
+    val triggerAt = SystemClock.elapsedRealtime() + minutes * 60_000L
     if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.M) {
-        alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pendingIntent)
+        alarmManager.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, triggerAt, pendingIntent)
     } else {
-        alarmManager.set(AlarmManager.RTC_WAKEUP, triggerAt, pendingIntent)
+        alarmManager.set(AlarmManager.ELAPSED_REALTIME_WAKEUP, triggerAt, pendingIntent)
     }
 }
 
