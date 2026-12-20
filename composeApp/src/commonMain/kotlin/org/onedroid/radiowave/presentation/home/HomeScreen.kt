@@ -28,6 +28,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.FilterChipDefaults
@@ -46,6 +47,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalUriHandler
@@ -123,6 +126,8 @@ fun HomeScreen(
     var showExitOptions by remember { mutableStateOf(false) }
     var showSleepTimerOptions by remember { mutableStateOf(false) }
     var sleepTimerRemainingMillis by remember { mutableStateOf(0L) }
+    var showCustomSleepTimer by remember { mutableStateOf(false) }
+    var customSleepTimerMinutes by remember { mutableStateOf("") }
 
     LaunchedEffect(Unit) {
         while (true) {
@@ -288,9 +293,45 @@ fun HomeScreen(
                     }
                     TextButton(
                         modifier = Modifier.fillMaxWidth(),
+                        onClick = { showCustomSleepTimer = !showCustomSleepTimer }
+                    ) {
+                        Text(
+                            if (showCustomSleepTimer) "إخفاء الوقت المخصص" else "مدة مخصصة",
+                            color = Color(0xFFE8CC8B)
+                        )
+                    }
+                    if (showCustomSleepTimer) {
+                        OutlinedTextField(
+                            value = customSleepTimerMinutes,
+                            onValueChange = { value ->
+                                customSleepTimerMinutes = value.filter(Char::isDigit)
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            label = { Text("المدة بالدقائق") },
+                            placeholder = { Text("مثال: 75") },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
+                        )
+                        TextButton(
+                            modifier = Modifier.fillMaxWidth(),
+                            enabled = customSleepTimerMinutes.toIntOrNull()?.let { it > 0 } == true,
+                            onClick = {
+                                customSleepTimerMinutes.toIntOrNull()?.takeIf { it > 0 }?.let {
+                                    scheduleSleepTimer(it)
+                                    showSleepTimerOptions = false
+                                    showCustomSleepTimer = false
+                                }
+                            }
+                        ) {
+                            Text("تشغيل المدة المخصصة", color = Color(0xFFE8CC8B))
+                        }
+                    }
+                    TextButton(
+                        modifier = Modifier.fillMaxWidth(),
                         onClick = {
                             cancelSleepTimer()
                             showSleepTimerOptions = false
+                            showCustomSleepTimer = false
                         }
                     ) {
                         Text("إلغاء المؤقت الحالي", color = Color(0xFFFF8A80))
