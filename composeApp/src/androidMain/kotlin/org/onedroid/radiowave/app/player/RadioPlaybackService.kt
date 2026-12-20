@@ -275,31 +275,3 @@ class RadioPlaybackService : MediaLibraryService() {
         val RETRY_DELAYS_MS = longArrayOf(2_000L, 4_000L, 8_000L, 15_000L, 30_000L)
     }
 }
-
-
-/**
- * Fired by AlarmManager when the sleep timer expires, including while the
- * device is idle. Stops both playback services and removes the app task.
- */
-class SleepTimerReceiver : BroadcastReceiver() {
-    override fun onReceive(context: Context, intent: Intent?) {
-        context.getSharedPreferences("me_radio_sleep_timer", Context.MODE_PRIVATE)
-            .edit()
-            .remove("end_time_millis")
-            .apply()
-        context.stopService(Intent(context, RadioPlaybackService::class.java))
-        context.stopService(
-            Intent(context, org.onedroid.radiowave.app.speech.NewsPlaybackService::class.java)
-        )
-
-        val activityManager =
-            context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
-        activityManager.appTasks.forEach { task ->
-            runCatching { task.finishAndRemoveTask() }
-        }
-
-        // Ensure the playback/media-session process cannot keep running after
-        // the sleep timer has completed and all app tasks have been removed.
-        android.os.Process.killProcess(android.os.Process.myPid())
-    }
-}
