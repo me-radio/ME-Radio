@@ -5,6 +5,7 @@ import android.app.AlarmManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.os.SystemClock
 
 actual fun shareLink(url: String) {
     val sendIntent = Intent(Intent.ACTION_SEND).apply {
@@ -68,10 +69,25 @@ actual fun scheduleSleepTimer(minutes: Int) {
             } else 0
         )
     )
-    alarmManager.setAlarmClock(
-        AlarmManager.AlarmClockInfo(triggerAt, showIntent),
-        pendingIntent
-    )
+    // Android 12+ may deny exact alarms unless the user has granted
+    // the special Alarms & reminders access. Never let that permission
+    // denial crash the app: fall back to an idle-allowed inexact alarm.
+    val canUseExactAlarm =
+        android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.S ||
+            alarmManager.canScheduleExactAlarms()
+
+    if (canUseExactAlarm) {
+        try {
+            alarmManager.setAlarmClock(
+                AlarmManager.AlarmClockInfo(triggerAt, showIntent),
+                pendingIntent
+            )
+        } catch (_: SecurityException) {
+            scheduleInexactSleepAlarm(alarmManager, minutes, pendingIntent)
+        }
+    } else {
+        scheduleInexactSleepAlarm(alarmManager, minutes, pendingIntent)
+    }
 }
 
 actual fun cancelSleepTimer() {
@@ -96,6 +112,27 @@ actual fun getSleepTimerRemainingMillis(): Long {
         prefs.edit().remove(SLEEP_TIMER_END_KEY).apply()
     }
     return remaining
+}
+
+private fun scheduleInexactSleepAlarm(
+    alarmManager: AlarmManager,
+    minutes: Int,
+    pendingIntent: PendingIntent
+) {
+    val triggerAtElapsed = SystemClock.elapsedRealtime() + minutes * 60_000L
+    if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.M) {
+        alarmManager.setAndAllowWhileIdle(
+            AlarmManager.ELAPSED_REALTIME_WAKEUP,
+            triggerAtElapsed,
+            pendingIntent
+        )
+    } else {
+        alarmManager.set(
+            AlarmManager.ELAPSED_REALTIME_WAKEUP,
+            triggerAtElapsed,
+            pendingIntent
+        )
+    }
 }
 
 private fun sleepTimerPendingIntent(context: Context): PendingIntent {
