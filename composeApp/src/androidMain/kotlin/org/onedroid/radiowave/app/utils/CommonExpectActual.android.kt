@@ -103,8 +103,19 @@ actual fun getSleepTimerRemainingMillis(): Long {
     val endTimeMillis = prefs.getLong(SLEEP_TIMER_END_KEY, 0L)
     if (endTimeMillis == 0L) return 0L
 
+    val remainingMillis = endTimeMillis - System.currentTimeMillis()
+
+    // An expired timer may remain in preferences if Android killed the process.
+    // Clear it on startup instead of posting a zero-delay callback that closes
+    // the app immediately when the user tries to launch it.
+    if (remainingMillis <= 0L) {
+        clearSleepTimerCallback()
+        prefs.edit().remove(SLEEP_TIMER_END_KEY).apply()
+        return 0L
+    }
+
     if (sleepTimerRunnable == null) {
         armSleepTimer(context, endTimeMillis)
     }
-    return (endTimeMillis - System.currentTimeMillis()).coerceAtLeast(0L)
+    return remainingMillis
 }
