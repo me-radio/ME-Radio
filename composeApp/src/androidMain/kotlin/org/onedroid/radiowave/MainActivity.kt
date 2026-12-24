@@ -33,6 +33,6 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
-        PendingApkInstaller.resumePending(this)
+        PendingApkInstaller.resumeAfterPermissionSettings(this)
     }
 }
