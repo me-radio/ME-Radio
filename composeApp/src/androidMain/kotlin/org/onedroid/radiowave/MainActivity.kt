@@ -9,6 +9,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.graphics.toArgb
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import org.onedroid.radiowave.app.App
+import org.onedroid.radiowave.app.update.AppUpdatePrompt
+import org.onedroid.radiowave.app.update.PendingApkInstaller
 import org.onedroid.radiowave.app.utils.setActivityProvider
 
 class MainActivity : ComponentActivity() {
@@ -23,6 +25,14 @@ class MainActivity : ComponentActivity() {
                 SystemBarStyle.dark(MaterialTheme.colorScheme.onSurface.toArgb()),
             )
             App()
+            MaterialTheme {
+                AppUpdatePrompt()
+            }
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        PendingApkInstaller.resumePending(this)
     }
 }
