@@ -138,3 +138,21 @@ class UpdateDownloadReceiver : BroadcastReceiver() {
         PendingApkInstaller.installOrRequestPermission(context, apk)
     }
 }
+
+
+class UpdateInstalledReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        if (intent.action != Intent.ACTION_MY_PACKAGE_REPLACED) return
+
+        // Android sends this only after the package update has completed successfully.
+        val apk = File(
+            context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS),
+            "ME-Radio-update.apk"
+        )
+        apk.delete()
+        context.getSharedPreferences("me_radio_updates", Context.MODE_PRIVATE)
+            .edit()
+            .remove("pending_apk_path")
+            .apply()
+    }
+}
