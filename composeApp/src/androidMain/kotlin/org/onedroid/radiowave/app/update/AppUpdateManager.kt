@@ -135,6 +135,7 @@ object AppUpdateDownloader {
 object PendingApkInstaller {
     private const val PREFS = "me_radio_updates"
     private const val PENDING_APK = "pending_apk_path"
+    private const val AWAITING_PERMISSION = "awaiting_install_permission"
 
     fun installOrRequestPermission(context: Context, apk: File) {
         if (!apk.isFile || apk.length() == 0L) return
@@ -148,24 +149,29 @@ object PendingApkInstaller {
                 Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
                 Uri.parse("package:${context.packageName}")
             ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                .edit().putBoolean(AWAITING_PERMISSION, true).apply()
             runCatching { context.startActivity(settingsIntent) }
             return
         }
         launchInstaller(context, apk)
     }
 
-    fun resumePending(context: Context) {
+    fun resumeAfterPermissionSettings(context: Context) {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        if (!prefs.getBoolean(AWAITING_PERMISSION, false)) return
+        prefs.edit().remove(AWAITING_PERMISSION).apply()
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+            !context.packageManager.canRequestPackageInstalls()
+        ) return
+
         val path = prefs.getString(PENDING_APK, null) ?: return
         val apk = File(path)
         if (!apk.isFile || apk.length() == 0L) {
             prefs.edit().remove(PENDING_APK).apply()
             return
         }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
-            !context.packageManager.canRequestPackageInstalls()
-        ) return
-
         launchInstaller(context, apk)
     }
 
