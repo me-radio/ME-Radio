@@ -45,9 +45,7 @@ fun AppUpdatePrompt() {
             Column {
                 Text(availableUpdate.versionName)
                 if (isDownloading) {
-                    androidx.compose.foundation.layout.Spacer(
-                        androidx.compose.ui.Modifier.height(androidx.compose.ui.unit.dp(12f))
-                    )
+                    Spacer(modifier = Modifier.height(12.dp))
                     CircularProgressIndicator(progress = { progress / 100f })
                     Text("جارٍ التنزيل: $progress%")
                 }
