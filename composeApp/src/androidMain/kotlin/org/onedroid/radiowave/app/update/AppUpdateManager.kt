@@ -84,6 +84,12 @@ object AppUpdateDownloader {
         onProgress: (Int) -> Unit
     ): File {
         val manager = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+        val targetApk = File(
+            context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS),
+            "ME-Radio-update.apk"
+        )
+        targetApk.delete()
+
         val request = DownloadManager.Request(Uri.parse(update.downloadUrl))
             .setTitle("ME Radio - تحديث التطبيق")
             .setDescription("جارٍ تنزيل ${update.versionName}")
@@ -116,6 +122,18 @@ object AppUpdateDownloader {
                 )
                 if (!apk.isFile || apk.length() == 0L) {
                     throw IllegalStateException("ملف التحديث الذي تم تنزيله غير صالح")
+                }
+                @Suppress("DEPRECATION")
+                val archiveInfo = context.packageManager.getPackageArchiveInfo(apk.absolutePath, 0)
+                    ?: throw IllegalStateException("ملف التحديث تالف أو غير صالح")
+                val archiveVersion = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                    archiveInfo.longVersionCode
+                } else {
+                    @Suppress("DEPRECATION")
+                    archiveInfo.versionCode.toLong()
+                }
+                if (archiveInfo.packageName != context.packageName || archiveVersion != update.versionCode) {
+                    throw IllegalStateException("ملف التحديث لا يطابق إصدار ME Radio المتوقع")
                 }
                 onProgress(100)
                 return apk
