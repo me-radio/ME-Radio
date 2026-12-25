@@ -49,7 +49,9 @@ actual class NewsSpeechController actual constructor(context: Any) {
         engine = TextToSpeech(appContext) { status ->
             ready = status == TextToSpeech.SUCCESS
             if (ready) {
-                configureArabicVoice()
+                // Some Android TV builds expose an incomplete TTS implementation.
+                // Voice discovery/configuration must never crash the bulletin activity.
+                runCatching { configureArabicVoice() }
                 pendingText?.let { text ->
                     pendingText = null
                     speakSystemNow(text)
@@ -57,7 +59,8 @@ actual class NewsSpeechController actual constructor(context: Any) {
             }
         }
 
-        engine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+        runCatching {
+            engine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
             override fun onStart(utteranceId: String?) = Unit
 
             override fun onDone(utteranceId: String?) {
@@ -81,7 +84,8 @@ actual class NewsSpeechController actual constructor(context: Any) {
                     }
                 }
             }
-        })
+            })
+        }
     }
 
     private fun configureArabicVoice() {
@@ -126,7 +130,8 @@ actual class NewsSpeechController actual constructor(context: Any) {
         stop()
         completion = onDone
 
-        if (engineManager.isInstalled()) {
+        val optionalEngineInstalled = runCatching { engineManager.isInstalled() }.getOrDefault(false)
+        if (optionalEngineInstalled) {
             speakWithOptionalEngine(text)
         } else if (!ready) {
             pendingText = text
@@ -265,7 +270,15 @@ actual class NewsSpeechController actual constructor(context: Any) {
         utteranceSequence += 1
         val utteranceId = "me-radio-news-$utteranceSequence"
         activeUtteranceId = utteranceId
-        engine.speak(cleanText, TextToSpeech.QUEUE_FLUSH, null, utteranceId)
+        val result = runCatching {
+            engine.speak(cleanText, TextToSpeech.QUEUE_FLUSH, null, utteranceId)
+        }.getOrDefault(TextToSpeech.ERROR)
+        if (result == TextToSpeech.ERROR) {
+            activeUtteranceId = null
+            val callback = completion
+            completion = null
+            callback?.invoke()
+        }
     }
 
     actual fun startBackgroundPlayback() {
@@ -301,7 +314,7 @@ actual class NewsSpeechController actual constructor(context: Any) {
             runCatching { track.stop() }
             runCatching { track.release() }
         }
-        if (ready) engine.stop()
+        if (ready) runCatching { engine.stop() }
     }
 
     companion object {
