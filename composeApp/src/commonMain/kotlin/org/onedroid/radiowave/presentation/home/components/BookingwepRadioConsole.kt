@@ -351,23 +351,7 @@ fun BookingwepRadioConsole(
                 statusContent()
             }
 
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(top = if (useStationGrid) 3.dp else 10.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                TextButton(onClick = onSaveClick) {
-                    Text(if (isSaved) "★ محفوظة" else "☆ أضف للمفضلة", color = RadioGoldLight, fontSize = 11.sp)
-                }
-                Row {
-                    TextButton(onClick = onShareClick) {
-                        Text("مشاركة", color = Color(0xFFB7C2D2), fontSize = 11.sp)
-                    }
-                    TextButton(onClick = onWebpageClick) {
-                        Text("الموقع", color = Color(0xFFB7C2D2), fontSize = 11.sp)
-                    }
-                }
-            }
+
         }
 
         Row(
