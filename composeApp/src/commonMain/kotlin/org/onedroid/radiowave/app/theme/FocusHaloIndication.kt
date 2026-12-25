@@ -35,8 +35,14 @@ private class FocusHaloNode(
         coroutineScope.launch {
             interactionSource.interactions.collect { interaction ->
                 when (interaction) {
-                    is FocusInteraction.Focus -> isFocused = true
-                    is FocusInteraction.Unfocus -> isFocused = false
+                    is FocusInteraction.Focus -> {
+                        isFocused = true
+                        invalidateDraw()
+                    }
+                    is FocusInteraction.Unfocus -> {
+                        isFocused = false
+                        invalidateDraw()
+                    }
                 }
             }
         }
