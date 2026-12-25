@@ -5,10 +5,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
 import kotlinx.datetime.Clock
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
@@ -114,15 +112,10 @@ class NewsMatchesViewModel(
         phase = BulletinPhase.OPENING
         viewModelScope.launch {
             try {
-                // The pronunciation lexicon compiles hundreds of regular expressions.
-                // Warm it up on a worker thread while loading the bulletin audio so the
-                // first TTS handoff after the opening music never blocks the TV UI thread.
-                val normalizerWarmup = viewModelScope.async(Dispatchers.Default) {
-                    NewsSpeechTextNormalizer.warmUp()
-                }
+                // Keep dictionary warm-up disabled during the optional offline speech-engine test.
+                // Load the theme first so the opening music can start without waiting for speech preparation.
                 val bytes = themeBytes ?: loadThemeBytes().also { themeBytes = it }
                 separatorBytes = separatorBytes ?: loadSeparatorBytes()
-                normalizerWarmup.await()
                 if (isReading && !isSpeechPaused) playOpening(bytes)
             } catch (error: Throwable) {
                 isReading = false
