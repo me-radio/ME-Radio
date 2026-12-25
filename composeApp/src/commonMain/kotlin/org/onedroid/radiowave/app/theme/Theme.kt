@@ -1,8 +1,10 @@
 package org.onedroid.radiowave.app.theme
 
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 
 @Composable
 fun AppTheme(
@@ -14,6 +16,10 @@ fun AppTheme(
     MaterialTheme(
         colorScheme = colorScheme,
         typography = AppTypography(),
-        content = content,
-    )
+    ) {
+        CompositionLocalProvider(
+            LocalIndication provides FocusHaloIndication,
+            content = content
+        )
+    }
 }
