@@ -736,6 +736,11 @@ internal object NewsSpeechTextNormalizer {
             }
     }
 
+    /** Compile the pronunciation rules before playback, off the UI thread. */
+    fun warmUp() {
+        compiledEntries.size
+    }
+
     fun prepare(text: String): String {
         var result = text.replace("ـ", "")
         for ((pattern, pronunciation) in compiledEntries) {
