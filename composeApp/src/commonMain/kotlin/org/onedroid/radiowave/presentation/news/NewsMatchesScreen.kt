@@ -2,6 +2,8 @@ package org.onedroid.radiowave.presentation.news
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.indication
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -51,6 +53,7 @@ import androidx.navigation.NavController
 import kotlinx.coroutines.delay
 import coil3.compose.AsyncImage
 import org.onedroid.radiowave.presentation.settings.SettingViewModel
+import org.onedroid.radiowave.app.theme.FocusHaloIndication
 import org.onedroid.radiowave.presentation.settings.components.SpeechEngineDialog
 import org.onedroid.radiowave.data.news.RadioMatchItem
 import org.onedroid.radiowave.data.news.RadioNewsItem
@@ -123,7 +126,13 @@ fun NewsMatchesScreen(
                     }
                 },
                 actions = {
-                    IconButton(onClick = { settingViewModel.speechEngineDialogToggle() }) {
+                    val settingsInteraction = remember { MutableInteractionSource() }
+                    val backInteraction = remember { MutableInteractionSource() }
+                    IconButton(
+                        onClick = { settingViewModel.speechEngineDialogToggle() },
+                        modifier = Modifier.indication(settingsInteraction, FocusHaloIndication),
+                        interactionSource = settingsInteraction
+                    ) {
                         Icon(
                             imageVector = Icons.Filled.Settings,
                             contentDescription = "إعدادات الصوت",
@@ -133,7 +142,10 @@ fun NewsMatchesScreen(
                     Surface(
                         modifier = Modifier
                             .size(36.dp)
-                            .clickable { rootNavController.navigateUp() },
+                            .clickable(
+                                interactionSource = backInteraction,
+                                indication = FocusHaloIndication
+                            ) { rootNavController.navigateUp() },
                         shape = RoundedCornerShape(50),
                         color = NewsPanelAlt
                     ) {
@@ -179,8 +191,13 @@ private fun TabButton(
     modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
+    val interactionSource = remember { MutableInteractionSource() }
     Surface(
-        modifier = modifier.clickable(onClick = onClick),
+        modifier = modifier.clickable(
+            interactionSource = interactionSource,
+            indication = FocusHaloIndication,
+            onClick = onClick
+        ),
         color = if (selected) NewsGold else NewsPanel,
         shape = RoundedCornerShape(14.dp)
     ) {
@@ -213,6 +230,10 @@ private fun NewsFeed(viewModel: NewsMatchesViewModel, onOpen: (String) -> Unit) 
                     shape = RoundedCornerShape(16.dp)
                 ) {
                     Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                        val previousInteraction = remember { MutableInteractionSource() }
+                        val readInteraction = remember { MutableInteractionSource() }
+                        val nextInteraction = remember { MutableInteractionSource() }
+                        val stopInteraction = remember { MutableInteractionSource() }
                         Text("النشرة الصوتية", color = NewsGold, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                         Text(
                             viewModel.news.getOrNull(viewModel.selectedNewsIndex)?.title.orEmpty(),
@@ -224,6 +245,8 @@ private fun NewsFeed(viewModel: NewsMatchesViewModel, onOpen: (String) -> Unit) 
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                             Button(
                                 onClick = viewModel::nextNews,
+                                modifier = Modifier.indication(previousInteraction, FocusHaloIndication),
+                                interactionSource = previousInteraction,
                                 colors = ButtonDefaults.buttonColors(containerColor = NewsPanel, contentColor = NewsWhite)
                             ) { Text("السابق", fontSize = 11.sp) }
                             Button(
@@ -234,6 +257,8 @@ private fun NewsFeed(viewModel: NewsMatchesViewModel, onOpen: (String) -> Unit) 
                                         else -> viewModel.pauseReading()
                                     }
                                 },
+                                modifier = Modifier.indication(readInteraction, FocusHaloIndication),
+                                interactionSource = readInteraction,
                                 colors = ButtonDefaults.buttonColors(containerColor = NewsGold, contentColor = NewsNavy)
                             ) {
                                 Text(
@@ -248,11 +273,15 @@ private fun NewsFeed(viewModel: NewsMatchesViewModel, onOpen: (String) -> Unit) 
                             }
                             Button(
                                 onClick = viewModel::previousNews,
+                                modifier = Modifier.indication(nextInteraction, FocusHaloIndication),
+                                interactionSource = nextInteraction,
                                 colors = ButtonDefaults.buttonColors(containerColor = NewsPanel, contentColor = NewsWhite)
                             ) { Text("التالي", fontSize = 11.sp) }
                             if (viewModel.isReading) {
                                 Button(
                                     onClick = viewModel::stopReading,
+                                    modifier = Modifier.indication(stopInteraction, FocusHaloIndication),
+                                    interactionSource = stopInteraction,
                                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF5A2027), contentColor = Color.White)
                                 ) { Text("إنهاء", fontSize = 11.sp) }
                             }
@@ -278,8 +307,14 @@ private fun NewsFeed(viewModel: NewsMatchesViewModel, onOpen: (String) -> Unit) 
 
 @Composable
 private fun NewsCard(item: RadioNewsItem, onClick: () -> Unit) {
+    val interactionSource = remember { MutableInteractionSource() }
     Card(
-        modifier = Modifier.fillMaxWidth().clickable(enabled = item.url.isNotBlank(), onClick = onClick),
+        modifier = Modifier.fillMaxWidth().clickable(
+            interactionSource = interactionSource,
+            indication = FocusHaloIndication,
+            enabled = item.url.isNotBlank(),
+            onClick = onClick
+        ),
         colors = CardDefaults.cardColors(containerColor = NewsPanel),
         shape = RoundedCornerShape(18.dp)
     ) {
@@ -376,10 +411,15 @@ private fun CompetitionHeader(name: String, imageUrl: String) {
 
 @Composable
 private fun MatchCard(match: RadioMatchItem, onClick: () -> Unit) {
+    val interactionSource = remember { MutableInteractionSource() }
     val live = match.status.contains("الشوط") || match.status.contains("مباشر") ||
         match.status.contains("إضافي") || match.status.contains("ترجيح")
     Card(
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
+        modifier = Modifier.fillMaxWidth().clickable(
+            interactionSource = interactionSource,
+            indication = FocusHaloIndication,
+            onClick = onClick
+        ),
         colors = CardDefaults.cardColors(containerColor = NewsPanel),
         shape = RoundedCornerShape(18.dp)
     ) {
@@ -473,7 +513,13 @@ private fun ErrorState(message: String, retry: () -> Unit) {
     Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("تعذر تحميل البيانات", color = NewsWhite, fontWeight = FontWeight.Bold)
         Text(message, color = NewsMuted, textAlign = TextAlign.Center, fontSize = 12.sp)
-        Button(onClick = retry, colors = ButtonDefaults.buttonColors(containerColor = NewsGold, contentColor = NewsNavy)) {
+        val retryInteraction = remember { MutableInteractionSource() }
+        Button(
+            onClick = retry,
+            modifier = Modifier.indication(retryInteraction, FocusHaloIndication),
+            interactionSource = retryInteraction,
+            colors = ButtonDefaults.buttonColors(containerColor = NewsGold, contentColor = NewsNavy)
+        ) {
             Text("إعادة المحاولة")
         }
     }
