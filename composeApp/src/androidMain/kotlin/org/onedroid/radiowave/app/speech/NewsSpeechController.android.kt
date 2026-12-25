@@ -21,6 +21,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.koin.mp.KoinPlatform
 import org.onedroid.radiowave.app.utils.AppPreferences
+import org.onedroid.radiowave.presentation.news.NewsSpeechTextNormalizer
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.min
@@ -133,18 +134,31 @@ actual class NewsSpeechController actual constructor(context: Any) {
         val optionalEngineInstalled = runCatching { engineManager.isInstalled() }.getOrDefault(false)
         if (optionalEngineInstalled) {
             speakWithOptionalEngine(text)
-        } else if (!ready) {
-            pendingText = text
         } else {
-            speakSystemNow(text)
+            // Prepare pronunciations off the main thread for both Android TTS and TinyVoca.
+            val requestId = utteranceSequence
+            speechScope.launch {
+                val preparedText = withContext(Dispatchers.Default) {
+                    NewsSpeechTextNormalizer.prepare(text)
+                }
+                mainHandler.post {
+                    if (requestId == utteranceSequence) {
+                        if (ready) speakSystemNow(preparedText) else pendingText = preparedText
+                    }
+                }
+            }
         }
     }
 
     private fun speakWithOptionalEngine(text: String) {
         val requestId = utteranceSequence
         synthesisJob = speechScope.launch {
+            var preparedText = text
             try {
-                val audio = synthesizeWithTinyVoca(text)
+                preparedText = withContext(Dispatchers.Default) {
+                    NewsSpeechTextNormalizer.prepare(text)
+                }
+                val audio = synthesizeWithTinyVoca(preparedText)
                 if (requestId != utteranceSequence) return@launch
                 playGeneratedAudio(audio, requestId)
             } catch (error: CancellationException) {
@@ -152,7 +166,7 @@ actual class NewsSpeechController actual constructor(context: Any) {
             } catch (error: Throwable) {
                 mainHandler.post {
                     if (requestId == utteranceSequence) {
-                        if (ready) speakSystemNow(text) else pendingText = text
+                        if (ready) speakSystemNow(preparedText) else pendingText = preparedText
                     }
                 }
             }
