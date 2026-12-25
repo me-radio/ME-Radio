@@ -4,6 +4,9 @@ import androidx.compose.foundation.IndicationNodeFactory
 import androidx.compose.foundation.interaction.FocusInteraction
 import androidx.compose.foundation.interaction.InteractionSource
 import androidx.compose.ui.Modifier
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
@@ -29,7 +32,7 @@ private class FocusHaloNode(
     private val interactionSource: InteractionSource
 ) : Modifier.Node(), DrawModifierNode {
 
-    private var isFocused = false
+    private var isFocused by mutableStateOf(false)
 
     override fun onAttach() {
         coroutineScope.launch {
@@ -37,11 +40,9 @@ private class FocusHaloNode(
                 when (interaction) {
                     is FocusInteraction.Focus -> {
                         isFocused = true
-                        invalidateDraw()
                     }
                     is FocusInteraction.Unfocus -> {
                         isFocused = false
-                        invalidateDraw()
                     }
                 }
             }
