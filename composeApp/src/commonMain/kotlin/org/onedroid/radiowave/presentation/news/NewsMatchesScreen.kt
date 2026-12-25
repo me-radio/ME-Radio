@@ -244,7 +244,7 @@ private fun NewsFeed(viewModel: NewsMatchesViewModel, onOpen: (String) -> Unit) 
                         )
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                             Button(
-                                onClick = viewModel::nextNews,
+                                onClick = viewModel::previousNews,
                                 modifier = Modifier.indication(previousInteraction, FocusHaloIndication),
                                 interactionSource = previousInteraction,
                                 colors = ButtonDefaults.buttonColors(containerColor = NewsPanel, contentColor = NewsWhite)
@@ -272,7 +272,7 @@ private fun NewsFeed(viewModel: NewsMatchesViewModel, onOpen: (String) -> Unit) 
                                 )
                             }
                             Button(
-                                onClick = viewModel::previousNews,
+                                onClick = viewModel::nextNews,
                                 modifier = Modifier.indication(nextInteraction, FocusHaloIndication),
                                 interactionSource = nextInteraction,
                                 colors = ButtonDefaults.buttonColors(containerColor = NewsPanel, contentColor = NewsWhite)
