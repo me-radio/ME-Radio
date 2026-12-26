@@ -3,6 +3,8 @@ name: Android build and release
 on:
   push:
     branches: [ main ]
+    paths-ignore:
+      - 'composeApp/src/commonMain/composeResources/files/stations.json'
   workflow_dispatch:
 
 permissions:
