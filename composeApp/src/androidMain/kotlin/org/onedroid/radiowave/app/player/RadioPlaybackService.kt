@@ -99,13 +99,23 @@ private object NogoumStreamResolver {
             readTimeout = 10_000
             setRequestProperty("Accept", "application/json")
             setRequestProperty("Cache-Control", "no-cache, no-store")
-            setRequestProperty("User-Agent", "ME-Radio/1.0 Android Radio Player")
+            setRequestProperty("Referer", "https://www.nogoumfm.net/live-radio-stream/")
+            setRequestProperty("Origin", "https://www.nogoumfm.net")
+            setRequestProperty(
+                "User-Agent",
+                "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/120.0.0.0 Mobile Safari/537.36"
+            )
         }
 
         try {
             val status = connection.responseCode
             if (status !in 200..299) {
-                throw IOException("Nogoum stream API returned HTTP $status")
+                val errorBody = connection.errorStream?.bufferedReader()?.use { it.readText() }
+                    ?.take(500)
+                throw IOException(
+                    "Nogoum stream API returned HTTP $status" +
+                        (errorBody?.takeIf { it.isNotBlank() }?.let { ": $it" } ?: "")
+                )
             }
 
             val response = connection.inputStream.bufferedReader().use { it.readText() }
