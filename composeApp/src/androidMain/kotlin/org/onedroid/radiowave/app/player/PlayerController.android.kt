@@ -742,7 +742,7 @@ actual class PlayerController(private val context: Context) : PlayerRepository {
                                 while (cause != null && seen.add(cause) && depth < 8) {
                                     val message = cause.message.orEmpty()
                                         .replace(Regex("https?://[^\\s]+"), "[URL hidden]")
-                                        .replace(Regex("(?i)(Policy|Signature|Key-Pair-Id)=[^&\\s]+"), "$1=[hidden]")
+                                        .replace(Regex("(?i)(Policy|Signature|Key-Pair-Id)=[^&\\s]+"), "\\$1=[hidden]")
                                     appendLine("Cause ${depth + 1}: ${cause.javaClass.simpleName}: ${message.take(700)}")
                                     cause = cause.cause
                                     depth++
