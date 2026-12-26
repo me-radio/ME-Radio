@@ -2,6 +2,8 @@ package org.onedroid.radiowave.app.player
 
 import android.annotation.SuppressLint
 import android.content.ComponentName
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Intent
 import android.content.Context
 import android.app.Activity
@@ -63,6 +65,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.key.onPreviewKeyEvent
@@ -644,8 +647,15 @@ actual class PlayerController(private val context: Context) : PlayerRepository {
 
         val playbackState = remember { mutableIntStateOf(player?.playbackState ?: Player.STATE_IDLE) }
         val hasError = remember { mutableStateOf(false) }
+        var playbackError by remember { mutableStateOf<PlaybackException?>(null) }
         val currentVolumeState = remember { mutableIntStateOf(getCurrentVolume()) }
         val isPlayingState by isPlaying.collectAsState()
+        val context = LocalContext.current
+        val isNogoumStation = remember(player?.currentMediaItem?.mediaId, player?.currentMediaItem?.localConfiguration?.uri) {
+            val current = player?.currentMediaItem
+            current?.localConfiguration?.uri?.host.equals("live-audio.nogoumfm.net", ignoreCase = true) ||
+                current?.mediaMetadata?.title?.toString()?.contains("نجوم", ignoreCase = true) == true
+        }
 
         val isAppForeground = rememberAppIsForeground()
 
@@ -665,11 +675,13 @@ actual class PlayerController(private val context: Context) : PlayerRepository {
                     playbackState.intValue = state
                     if (state == Player.STATE_READY || state == Player.STATE_BUFFERING) {
                         hasError.value = false
+                        playbackError = null
                     }
                 }
 
                 override fun onPlayerError(error: PlaybackException) {
                     hasError.value = true
+                    playbackError = error
                 }
             }
 
@@ -713,8 +725,35 @@ actual class PlayerController(private val context: Context) : PlayerRepository {
             )
 
             when {
-                hasError.value -> TextButton(onClick = onRetryClick) {
-                    Text("تعذر التشغيل — تحديث رابط البث", color = Color.Red)
+                hasError.value -> Row(verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(onClick = onRetryClick) {
+                        Text("تعذر التشغيل — تحديث رابط البث", color = Color.Red)
+                    }
+                    if (isNogoumStation && playbackError != null) {
+                        TextButton(onClick = {
+                            val error = playbackError
+                            val details = buildString {
+                                appendLine("ME Radio - Nogoum FM diagnostic")
+                                appendLine("Error code: ${error?.errorCode}")
+                                appendLine("Error name: ${error?.errorCodeName}")
+                                var cause: Throwable? = error
+                                val seen = mutableSetOf<Throwable>()
+                                var depth = 0
+                                while (cause != null && seen.add(cause) && depth < 8) {
+                                    val message = cause.message.orEmpty()
+                                        .replace(Regex("https?://[^\\s]+"), "[URL hidden]")
+                                        .replace(Regex("(?i)(Policy|Signature|Key-Pair-Id)=[^&\\s]+"), "$1=[hidden]")
+                                    appendLine("Cause ${depth + 1}: ${cause.javaClass.simpleName}: ${message.take(700)}")
+                                    cause = cause.cause
+                                    depth++
+                                }
+                            }
+                            val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                            clipboard.setPrimaryClip(ClipData.newPlainText("Nogoum FM diagnostic", details))
+                        }) {
+                            Text("نسخ تقرير الخطأ", color = Color(0xFFE8CC8B))
+                        }
+                    }
                 }
                 playbackState.intValue == Player.STATE_BUFFERING -> CircularProgressIndicator(
                     modifier = Modifier.size(16.dp)
