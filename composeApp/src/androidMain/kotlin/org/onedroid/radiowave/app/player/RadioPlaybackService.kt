@@ -4,6 +4,8 @@ import android.app.ActivityManager
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
+import android.os.SystemClock
 import android.os.Handler
 import android.os.Looper
 import androidx.media3.common.AudioAttributes
@@ -13,6 +15,8 @@ import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.datasource.DataSpec
+import androidx.media3.datasource.ResolvingDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.session.MediaLibraryService
@@ -30,10 +34,111 @@ import org.koin.core.context.GlobalContext
 import org.onedroid.radiowave.app.utils.Result
 import org.onedroid.radiowave.domain.Radio
 import org.onedroid.radiowave.domain.RadioRepository
+import org.json.JSONObject
+import java.io.IOException
+import java.net.HttpURLConnection
+import java.net.URL
 
 internal object RadioPlaybackConfig {
     @Volatile
     var referer: String? = null
+}
+
+/**
+ * Nogoum FM publishes short-lived signed HLS URLs from a public endpoint.
+ * Media3 opens the master playlist, child playlists and media segments through
+ * this resolver, so the same fresh signature is applied to every HLS resource.
+ */
+private object NogoumStreamResolver {
+    private const val API_URL = "https://www.nogoumfm.net/wp-json/nogoum/v1/stream"
+    private const val STREAM_HOST = "live-audio.nogoumfm.net"
+    private const val STREAM_PATH_PREFIX = "/nogoumfm/audio/"
+    private const val REFRESH_BEFORE_EXPIRY_MS = 180_000L
+
+    @Volatile private var signedAudioUri: Uri? = null
+    @Volatile private var expiresAtMs: Long = 0L
+
+    @Synchronized
+    fun resolve(dataSpec: DataSpec): DataSpec {
+        val requestUri = dataSpec.uri
+        if (!isNogoumResource(requestUri)) return dataSpec
+
+        val signedUri = getFreshSignedAudioUri()
+        val resolvedUri = if (requestUri.path == "/nogoumfm/audio/live.m3u8") {
+            signedUri
+        } else {
+            applySignature(requestUri, signedUri)
+        }
+
+        return if (resolvedUri == requestUri) dataSpec
+        else dataSpec.buildUpon().setUri(resolvedUri).build()
+    }
+
+    private fun isNogoumResource(uri: Uri): Boolean =
+        uri.scheme == "https" &&
+            uri.host.equals(STREAM_HOST, ignoreCase = true) &&
+            uri.path.orEmpty().startsWith(STREAM_PATH_PREFIX)
+
+    private fun getFreshSignedAudioUri(): Uri {
+        val now = System.currentTimeMillis()
+        val cached = signedAudioUri
+        if (cached != null && expiresAtMs - now > REFRESH_BEFORE_EXPIRY_MS) {
+            return cached
+        }
+
+        val connection = (URL(API_URL).openConnection() as HttpURLConnection).apply {
+            requestMethod = "GET"
+            connectTimeout = 10_000
+            readTimeout = 10_000
+            setRequestProperty("Accept", "application/json")
+            setRequestProperty("Cache-Control", "no-cache, no-store")
+            setRequestProperty("User-Agent", "ME-Radio/1.0 Android Radio Player")
+        }
+
+        try {
+            val status = connection.responseCode
+            if (status !in 200..299) {
+                throw IOException("Nogoum stream API returned HTTP $status")
+            }
+
+            val response = connection.inputStream.bufferedReader().use { it.readText() }
+            val json = JSONObject(response)
+            val audioUrl = json.getString("audio")
+            val expiry = json.getLong("expiresAt") * 1000L
+            val freshUri = Uri.parse(audioUrl)
+
+            if (!isNogoumResource(freshUri) || expiry <= System.currentTimeMillis()) {
+                throw IOException("Nogoum stream API returned an invalid or expired audio URL")
+            }
+
+            signedAudioUri = freshUri
+            expiresAtMs = expiry
+            return freshUri
+        } finally {
+            connection.disconnect()
+        }
+    }
+
+    private fun applySignature(resourceUri: Uri, signedUri: Uri): Uri {
+        val signedKeys = signedUri.queryParameterNames
+        val builder = resourceUri.buildUpon().clearQuery()
+
+        resourceUri.queryParameterNames
+            .filterNot { it in signedKeys }
+            .forEach { key ->
+                resourceUri.getQueryParameters(key).forEach { value ->
+                    builder.appendQueryParameter(key, value)
+                }
+            }
+
+        signedKeys.forEach { key ->
+            signedUri.getQueryParameters(key).forEach { value ->
+                builder.appendQueryParameter(key, value)
+            }
+        }
+
+        return builder.build()
+    }
 }
 
 class RadioPlaybackService : MediaLibraryService() {
@@ -111,7 +216,7 @@ class RadioPlaybackService : MediaLibraryService() {
     override fun onCreate() {
         super.onCreate()
 
-        val dataSourceFactory = DataSource.Factory {
+        val upstreamDataSourceFactory = DataSource.Factory {
             val sourceReferer = RadioPlaybackConfig.referer?.takeIf { it.startsWith("https://") }
             val headers = if (sourceReferer != null) {
                 mapOf(
@@ -128,6 +233,12 @@ class RadioPlaybackService : MediaLibraryService() {
                 .setAllowCrossProtocolRedirects(true)
                 .setDefaultRequestProperties(headers)
                 .createDataSource()
+        }
+
+        // Resolve Nogoum FM's short-lived CloudFront signature only for its
+        // own HLS host. Every other station keeps the original data source path.
+        val dataSourceFactory = ResolvingDataSource.Factory(upstreamDataSourceFactory) { dataSpec ->
+            NogoumStreamResolver.resolve(dataSpec)
         }
 
         player = ExoPlayer.Builder(this)
