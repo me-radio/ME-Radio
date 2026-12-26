@@ -5,7 +5,6 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import android.os.SystemClock
 import android.os.Handler
 import android.os.Looper
 import androidx.media3.common.AudioAttributes
@@ -57,6 +56,8 @@ private object NogoumStreamResolver {
 
     @Volatile private var signedAudioUri: Uri? = null
     @Volatile private var expiresAtMs: Long = 0L
+    private var lastRefreshAttemptMs: Long = 0L
+    private const val REFRESH_RETRY_INTERVAL_MS = 30_000L
 
     @Synchronized
     fun resolve(dataSpec: DataSpec): DataSpec {
@@ -82,10 +83,15 @@ private object NogoumStreamResolver {
     private fun getFreshSignedAudioUri(): Uri {
         val now = System.currentTimeMillis()
         val cached = signedAudioUri
-        if (cached != null && expiresAtMs - now > REFRESH_BEFORE_EXPIRY_MS) {
-            return cached
+        if (cached != null && expiresAtMs > now) {
+            if (expiresAtMs - now > REFRESH_BEFORE_EXPIRY_MS ||
+                now - lastRefreshAttemptMs < REFRESH_RETRY_INTERVAL_MS
+            ) {
+                return cached
+            }
         }
 
+        lastRefreshAttemptMs = now
         val connection = (URL(API_URL).openConnection() as HttpURLConnection).apply {
             requestMethod = "GET"
             connectTimeout = 10_000
@@ -114,6 +120,13 @@ private object NogoumStreamResolver {
             signedAudioUri = freshUri
             expiresAtMs = expiry
             return freshUri
+        } catch (error: Exception) {
+            val stillValid = signedAudioUri
+            if (stillValid != null && expiresAtMs > System.currentTimeMillis()) {
+                return stillValid
+            }
+            if (error is IOException) throw error
+            throw IOException("Unable to refresh Nogoum FM stream URL", error)
         } finally {
             connection.disconnect()
         }
