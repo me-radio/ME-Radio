@@ -37,6 +37,7 @@ import org.json.JSONObject
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
+import java.time.Instant
 
 internal object RadioPlaybackConfig {
     @Volatile
@@ -110,7 +111,17 @@ private object NogoumStreamResolver {
             val response = connection.inputStream.bufferedReader().use { it.readText() }
             val json = JSONObject(response)
             val audioUrl = json.getString("audio")
-            val expiry = json.getLong("expiresAt") * 1000L
+            val expiryValue = json.get("expiresAt")
+            val expiry = when (expiryValue) {
+                is Number -> expiryValue.toLong() * 1000L
+                is String -> expiryValue.toLongOrNull()?.times(1000L)
+                    ?: try {
+                        Instant.parse(expiryValue).toEpochMilli()
+                    } catch (error: Exception) {
+                        throw IOException("Nogoum stream API returned an invalid expiry date", error)
+                    }
+                else -> throw IOException("Nogoum stream API did not provide an expiry date")
+            }
             val freshUri = Uri.parse(audioUrl)
 
             if (!isNogoumResource(freshUri) || expiry <= System.currentTimeMillis()) {
