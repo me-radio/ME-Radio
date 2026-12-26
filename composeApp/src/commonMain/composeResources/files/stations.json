@@ -92,7 +92,7 @@
     "name": "نجوم FM",
     "frequency": "100.6 FM",
     "category": "اغاني",
-    "stream": "https://live-audio.nogoumfm.net/nogoumfm/audio/live_2.m3u8?Policy=eyJTdGF0ZW1lbnQiOlt7IlJlc291cmNlIjoiaHR0cHM6Ly9saXZlLWF1ZGlvLm5vZ291bWZtLm5ldC9ub2dvdW1mbS9hdWRpby8qIiwiQ29uZGl0aW9uIjp7IkRhdGVMZXNzVGhhbiI6eyJBV1M6RXBvY2hUaW1lIjoxNzk4Mjg1OTI3fX19XX0_&Signature=YywJGxFwxTPxOUtkhU1HpvVVzqudz3VAFBKzqsKkw7R5u1n5oY1aM6eC9cRZ1n5yyQxrb5pG0KQcvoWILJdufBV0n%7ExMCTjfeD6HEIG6U1xyTNiqmGCOOoaQkaiTSz1fMvqZXNMXb9H29OENv8H8LNt23EOmFRWtE24vrYH10TdCFyteshH1JGxksW4OMzZAb%7EeiV34nHQc-yi8nbDcAlMOv5GoH47NOtntgwzeX3tDwwVwFLfK85yapjvzCpnmzNKzADj%7EUPNkaZg-xHDGrIFZXV8zlUkd9MgwAXwsc9ayeeO%7EnTsgAXgJ0Gz9HojqgeO0cHpWv5e%7EOB2LZXgK8QA__&Key-Pair-Id=K3AF72XV8HUHJ7"
+    "stream": "https://live-audio.nogoumfm.net/nogoumfm/audio/live.m3u8"
   },
   {
     "id": "greater-cairo",
