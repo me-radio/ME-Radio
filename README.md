@@ -16,6 +16,12 @@
 
 </div>
 
+## ME Radio – Egyptian Radio App for Android
+
+ME Radio is a free Android internet radio app for listening to Egyptian radio stations in one place. It includes station favorites, background playback, notification controls, Arabic news, and optional Arabic text-to-speech support.
+
+**Search topics:** ME Radio Egypt, Egyptian radio stations, Egyptian FM radio online, Arabic radio player, Egypt radio app, Android internet radio.
+
 ## المميزات
 
 - **محطات مصرية:** الاستماع إلى مجموعة من محطات الإذاعة المصرية عبر الإنترنت.
