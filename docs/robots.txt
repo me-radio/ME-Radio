@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://me-radio.github.io/ME-Radio/sitemap.xml
