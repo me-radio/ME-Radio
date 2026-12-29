@@ -103,8 +103,8 @@ import radiowave.composeapp.generated.resources.license_label
 import radiowave.composeapp.generated.resources.license_type
 import radiowave.composeapp.generated.resources.maintainer
 import radiowave.composeapp.generated.resources.recently_updated
-import radiowave.composeapp.generated.resources.splash_landscape_webp
-import radiowave.composeapp.generated.resources.splash_portrait_webp
+import radiowave.composeapp.generated.resources.splash_landscape
+import radiowave.composeapp.generated.resources.splash_portrait
 import radiowave.composeapp.generated.resources.version_label
 import radiowave.composeapp.generated.resources.version_number
 import radiowave.composeapp.generated.resources.webpage_label
@@ -226,9 +226,9 @@ fun HomeScreen(
                 Image(
                     painter = painterResource(
                         if (deviceConfiguration.screenWidthDp >= deviceConfiguration.screenHeightDp) {
-                            Res.drawable.splash_landscape_webp
+                            Res.drawable.splash_landscape
                         } else {
-                            Res.drawable.splash_portrait_webp
+                            Res.drawable.splash_portrait
                         }
                     ),
                     contentDescription = "ME Radio",
