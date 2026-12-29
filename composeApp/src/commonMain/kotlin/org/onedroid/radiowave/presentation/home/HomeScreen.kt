@@ -4,6 +4,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -102,6 +103,8 @@ import radiowave.composeapp.generated.resources.license_label
 import radiowave.composeapp.generated.resources.license_type
 import radiowave.composeapp.generated.resources.maintainer
 import radiowave.composeapp.generated.resources.recently_updated
+import radiowave.composeapp.generated.resources.splash_landscape_webp
+import radiowave.composeapp.generated.resources.splash_portrait_webp
 import radiowave.composeapp.generated.resources.version_label
 import radiowave.composeapp.generated.resources.version_number
 import radiowave.composeapp.generated.resources.webpage_label
@@ -220,7 +223,18 @@ fun HomeScreen(
             contentAlignment = Alignment.Center
         ) {
             if (viewModel.selectedRadio == null) {
-                CircularProgressIndicator(color = Color(0xFFC5A059))
+                Image(
+                    painter = painterResource(
+                        if (deviceConfiguration.screenWidthDp >= deviceConfiguration.screenHeightDp) {
+                            Res.drawable.splash_landscape_webp
+                        } else {
+                            Res.drawable.splash_portrait_webp
+                        }
+                    ),
+                    contentDescription = "ME Radio",
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = ContentScale.Crop
+                )
             }
         }
     }
