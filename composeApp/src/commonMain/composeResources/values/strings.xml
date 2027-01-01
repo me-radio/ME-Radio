@@ -85,6 +85,8 @@
     <string name="share">Share</string>
     <string name="webpage">Webpage</string>
     <string name="app_icon">App Icon</string>
-    <string name="live_indicator">Live Indicator</string>
+    <string name="station_loading">Loading station…</string>
+    <string name="station_error">This station is not working right now</string>
+    <string name="station_retry">Retry</string>
     <string name="clear_data">Clear</string>
 </resources>
