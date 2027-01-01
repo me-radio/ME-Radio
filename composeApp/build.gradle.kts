@@ -64,8 +64,9 @@ android {
         versionCode = appVersionCode
         versionName = appVersionName
     }
-    // Always sign debug APKs with the persistent keystore restored by android-build.yml.
-    // This prevents Android update failures caused by Gradle generating/using another debug key.
+    // Always sign with the persistent keystore restored by android-build.yml.
+    // The release build intentionally uses this same existing key so updates
+    // install over current installs instead of requiring a reinstall.
     signingConfigs {
         getByName("debug") {
             storeFile = file("${System.getProperty("user.home")}/.android/debug.keystore")
@@ -75,7 +76,14 @@ android {
         }
     }
     packaging { resources { excludes += "/META-INF/{AL2.0,LGPL2.1}" } }
-    buildTypes { getByName("release") { isMinifyEnabled = false } }
+    buildTypes {
+        getByName("release") {
+            isMinifyEnabled = false
+            // Same existing key as current installs: do not change this,
+            // or Android will refuse to install updates over them.
+            signingConfig = signingConfigs.getByName("debug")
+        }
+    }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_22
         targetCompatibility = JavaVersion.VERSION_22
