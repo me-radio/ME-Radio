@@ -42,6 +42,33 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.time.Instant
 
+
+/**
+ * Headers for stream requests. The Maspero Origin is only sent when the
+ * station's referer actually belongs to Maspero; other stations that carry
+ * a referer get just that referer, not a spoofed Maspero origin.
+ */
+internal fun playbackRequestHeaders(sourceReferer: String?): Map<String, String> {
+    if (sourceReferer == null) return mapOf("Accept" to "*/*")
+    val host = sourceReferer
+        .substringAfter("://", "")
+        .substringBefore("/")
+        .substringBefore(":")
+        .lowercase()
+    return if (host == "maspero.eg" || host.endsWith(".maspero.eg")) {
+        mapOf(
+            "Referer" to sourceReferer,
+            "Origin" to "https://www.maspero.eg",
+            "Accept" to "*/*"
+        )
+    } else {
+        mapOf(
+            "Referer" to sourceReferer,
+            "Accept" to "*/*"
+        )
+    }
+}
+
 internal object RadioPlaybackConfig {
     @Volatile
     var referer: String? = null
@@ -258,19 +285,14 @@ class RadioPlaybackService : MediaLibraryService() {
 
         val upstreamDataSourceFactory = DataSource.Factory {
             val sourceReferer = RadioPlaybackConfig.referer?.takeIf { it.startsWith("https://") }
-            val headers = if (sourceReferer != null) {
-                mapOf(
-                    "Referer" to sourceReferer,
-                    "Origin" to "https://www.maspero.eg",
-                    "Accept" to "*/*"
-                )
-            } else {
-                mapOf("Accept" to "*/*")
-            }
+            val headers = playbackRequestHeaders(sourceReferer)
 
             DefaultHttpDataSource.Factory()
                 .setUserAgent("Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36")
-                .setAllowCrossProtocolRedirects(true)
+                // All catalog/Maspero/Nogoum streams are HTTPS. Refuse
+                // cross-protocol redirects so an HTTPS stream can never be
+                // downgraded to cleartext HTTP by a redirect.
+                .setAllowCrossProtocolRedirects(false)
                 .setDefaultRequestProperties(headers)
                 .createDataSource()
         }

@@ -70,7 +70,7 @@
     <string name="last_updated_label">Last Updated</string>
     <string name="last_updated_date">November 2026</string>
     <string name="contact_label">Contact</string>
-    <string name="contact_email">contact.onedroid@gmail.com</string>
+    <string name="contact_email">https://github.com/me-radio/ME-Radio/issues</string>
     <string name="github_label">Github</string>
     <string name="github_url">https://github.com/me-radio/ME-Radio</string>
     <string name="webpage_label">Webpage</string>

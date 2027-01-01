@@ -1,6 +1,14 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
-val appVersionCode = providers.gradleProperty("appVersionCode").orNull?.toIntOrNull() ?: 1
+// CI passes the workflow run number (+1) as appVersionCode, and the GitHub
+// release tag is v<that number>. The installed versionCode adds a fixed
+// offset so it stays far above every pre-offset release (~556) and keeps
+// increasing with the run number. AppUpdateChecker maps a release tag back
+// to this scheme. If the workflow is ever recreated and run numbers reset,
+// raise VERSION_CODE_OFFSET instead of letting versionCode go backwards.
+val versionCodeOffset = 100_000
+val ciVersionSequence = providers.gradleProperty("appVersionCode").orNull?.toIntOrNull() ?: 1
+val appVersionCode = versionCodeOffset + ciVersionSequence
 val appVersionName = providers.gradleProperty("appVersionName").orNull ?: "1.0"
 
 plugins {
@@ -100,4 +108,10 @@ android {
 dependencies {
     coreLibraryDesugaring(libs.desugar.jdk.libs)
     debugImplementation(compose.uiTooling)
+}
+// Pin the generated resources package: it used to be derived from the old
+// template root project name (RadioWave), and renaming the project must not
+// silently move the Res class away from its existing imports.
+compose.resources {
+    packageOfResClass = "radiowave.composeapp.generated.resources"
 }

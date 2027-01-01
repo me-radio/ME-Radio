@@ -74,12 +74,12 @@
 
     <!--About-->
     <string name="about">Über</string>
-    <string name="developer">Entwickelt von OneDroid</string>
+    <string name="developer">Basierend auf RadioWave von OneDroid</string>
     <string name="maintainer">Wartung durch Tawhid Monowar</string>
     <string name="last_updated_label">Zuletzt aktualisiert</string>
     <string name="last_updated_date">April 2025</string>
     <string name="contact_label">Kontakt</string>
-    <string name="contact_email">contact.onedroid@gmail.com</string>
+    <string name="contact_email">https://github.com/me-radio/ME-Radio/issues</string>
     <string name="github_label">Github</string>
     <string name="github_url">https://github.com/OneDroid/RadioWave</string>
     <string name="webpage_label">Webseite</string>

@@ -76,12 +76,12 @@
 
     <!--About-->
     <string name="about">О приложении</string>
-    <string name="developer">Разработано OneDroid</string>
+    <string name="developer">На основе RadioWave от OneDroid</string>
     <string name="maintainer">Поддержка Tawhid Monowar</string>
     <string name="last_updated_label">Последнее обновление</string>
     <string name="last_updated_date">Апрель 2025</string>
     <string name="contact_label">Контакт</string>
-    <string name="contact_email">contact.onedroid@gmail.com</string>
+    <string name="contact_email">https://github.com/me-radio/ME-Radio/issues</string>
     <string name="github_label">Github</string>
     <string name="github_url">https://github.com/OneDroid/RadioWave</string>
     <string name="webpage_label">Веб-страница</string>
