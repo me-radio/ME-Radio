@@ -216,7 +216,7 @@ actual class NewsSpeechController actual constructor(context: Any) {
         return NewsSpeechTextNormalizer.prepare(text) { System.nanoTime() < deadline }
     }
 
-    actual fun speak(text: String, onDone: () -> Unit, skipDictionary: Boolean) {
+    actual fun speak(text: String, skipDictionary: Boolean, onDone: () -> Unit) {
         stop()
         unavailableNotified = false
         completion = onDone

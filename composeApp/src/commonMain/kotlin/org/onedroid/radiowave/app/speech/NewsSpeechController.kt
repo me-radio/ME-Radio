@@ -11,7 +11,7 @@ expect class NewsSpeechController(context: Any) {
      * (bulletin intro/outro) and bypasses the pronunciation dictionary,
      * so it is ready instantly even on weak TV hardware.
      */
-    fun speak(text: String, onDone: () -> Unit, skipDictionary: Boolean = false)
+    fun speak(text: String, skipDictionary: Boolean = false, onDone: () -> Unit)
 
     /** Compile the pronunciation dictionary and load speech models early. */
     fun warmUp()
