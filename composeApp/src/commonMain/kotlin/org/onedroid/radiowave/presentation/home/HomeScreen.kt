@@ -245,32 +245,45 @@ fun HomeScreen(
         AlertDialog(
             onDismissRequest = { showExitOptions = false },
             title = { Text("إغلاق ME Radio") },
-            text = { Text("اختر إغلاق التطبيق الآن أو تشغيل مؤقت النوم.") },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        showExitOptions = false
-                        closeAppNow()
-                    }
+            text = {
+                // Three actions do not fit side by side in the dialog button
+                // row (they overlapped on phone widths), so stack them
+                // full-width in the dialog body instead.
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    Text("إغلاق التطبيق")
-                }
-            },
-            dismissButton = {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        "اختر إغلاق التطبيق الآن أو تشغيل مؤقت النوم.",
+                        modifier = Modifier.padding(bottom = 8.dp)
+                    )
                     TextButton(
+                        modifier = Modifier.fillMaxWidth(),
+                        onClick = {
+                            showExitOptions = false
+                            closeAppNow()
+                        }
+                    ) {
+                        Text("إغلاق التطبيق", color = Color(0xFFFF8A80))
+                    }
+                    TextButton(
+                        modifier = Modifier.fillMaxWidth(),
                         onClick = {
                             showExitOptions = false
                             showSleepTimerOptions = true
                         }
                     ) {
-                        Text("مؤقت النوم")
+                        Text("مؤقت النوم", color = Color(0xFFE8CC8B))
                     }
-                    TextButton(onClick = { showExitOptions = false }) {
-                        Text("رجوع")
+                    TextButton(
+                        modifier = Modifier.fillMaxWidth(),
+                        onClick = { showExitOptions = false }
+                    ) {
+                        Text("رجوع", color = Color(0xFFE8CC8B))
                     }
                 }
             },
+            confirmButton = {},
             containerColor = Color(0xFF142641),
             titleContentColor = Color(0xFFE8CC8B),
             textContentColor = Color(0xFFF5F0E6)
