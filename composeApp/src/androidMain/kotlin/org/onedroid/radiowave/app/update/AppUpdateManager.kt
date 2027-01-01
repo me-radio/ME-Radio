@@ -23,7 +23,29 @@ data class AppUpdateInfo(
 )
 
 // Must match versionCodeOffset in composeApp/build.gradle.kts.
-private const val VERSION_CODE_OFFSET = 100_000L
+internal const val VERSION_CODE_OFFSET = 100_000L
+
+/**
+ * Maps a GitHub release tag to the versionCode of its APK.
+ *
+ * Current releases tag the full versionCode (v100570 -> 100570), which is
+ * also what pre-offset updaters (<= 1.559) require: they compare the tag
+ * number directly with the downloaded APK versionCode. Legacy tags from
+ * the brief offset transition (v563/v568, APK 100563/100568) are mapped by
+ * adding the offset.
+ */
+internal fun releaseTagToVersionCode(tagName: String): Long? {
+    val tagNumber = tagName.removePrefix("v").toLongOrNull() ?: return null
+    return if (tagNumber < VERSION_CODE_OFFSET) {
+        VERSION_CODE_OFFSET + tagNumber
+    } else {
+        tagNumber
+    }
+}
+
+/** APK versionCodes accepted for an update announced as [versionCode]. */
+internal fun expectedArchiveVersionCodes(versionCode: Long): Set<Long> =
+    setOf(versionCode, versionCode - VERSION_CODE_OFFSET)
 
 object AppUpdateChecker {
     suspend fun check(context: Context): AppUpdateInfo? = withContext(Dispatchers.IO) {
@@ -37,16 +59,8 @@ object AppUpdateChecker {
             if (connection.responseCode != HttpURLConnection.HTTP_OK) return@withContext null
 
             val release = JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
-            val tagSequence = release.optString("tag_name").removePrefix("v").toLongOrNull()
+            val latestCode = releaseTagToVersionCode(release.optString("tag_name"))
                 ?: return@withContext null
-            // Release tags carry the CI sequence (v557); installed
-            // versionCodes add the offset from composeApp/build.gradle.kts.
-            // Tags that already include the offset are used as-is.
-            val latestCode = if (tagSequence < VERSION_CODE_OFFSET) {
-                VERSION_CODE_OFFSET + tagSequence
-            } else {
-                tagSequence
-            }
             val packageInfo = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 context.packageManager.getPackageInfo(
                     context.packageName,
@@ -143,10 +157,8 @@ object AppUpdateDownloader {
                     @Suppress("DEPRECATION")
                     archiveInfo.versionCode.toLong()
                 }
-                val expectedArchiveVersions = setOf(
-                    update.versionCode,
-                    update.versionCode - VERSION_CODE_OFFSET
-                )
+                val expectedArchiveVersions =
+                    expectedArchiveVersionCodes(update.versionCode)
                 if (archiveInfo.packageName != context.packageName ||
                     archiveVersion !in expectedArchiveVersions
                 ) {

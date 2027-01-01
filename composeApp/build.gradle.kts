@@ -1,14 +1,22 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
-// CI passes the workflow run number (+1) as appVersionCode, and the GitHub
-// release tag is v<that number>. The installed versionCode adds a fixed
-// offset so it stays far above every pre-offset release (~556) and keeps
-// increasing with the run number. AppUpdateChecker maps a release tag back
-// to this scheme. If the workflow is ever recreated and run numbers reset,
-// raise VERSION_CODE_OFFSET instead of letting versionCode go backwards.
+// CI passes the full versionCode as appVersionCode: a fixed offset plus the
+// workflow run number (+1), and the GitHub release tag is v<that full
+// number> (e.g. v100570). Tag and APK versionCode MUST stay identical:
+// updaters in pre-offset installs (<= 1.559) reject a downloaded APK whose
+// versionCode differs from the release tag, which is exactly what broke
+// in-app updates to 1.563/1.568 (tag v568, APK versionCode 100568).
+// A bare sequence (< offset) is still accepted and offset here, so local
+// and trial builds keep working. If the workflow is ever recreated and run
+// numbers reset, raise versionCodeOffset in the workflow and here instead
+// of letting versionCode go backwards.
 val versionCodeOffset = 100_000
 val ciVersionSequence = providers.gradleProperty("appVersionCode").orNull?.toIntOrNull() ?: 1
-val appVersionCode = versionCodeOffset + ciVersionSequence
+val appVersionCode = if (ciVersionSequence >= versionCodeOffset) {
+    ciVersionSequence
+} else {
+    versionCodeOffset + ciVersionSequence
+}
 val appVersionName = providers.gradleProperty("appVersionName").orNull ?: "1.0"
 
 plugins {
