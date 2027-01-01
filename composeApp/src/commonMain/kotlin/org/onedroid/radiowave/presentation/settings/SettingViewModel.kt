@@ -24,8 +24,21 @@ class SettingViewModel(
         private set
     var speechEngineError by mutableStateOf<String?>(null)
         private set
-    var newsSpeechVoice by mutableStateOf(appPreferences.getNewsSpeechVoiceSync())
+    var newsSpeechVoice by mutableStateOf("nf2")
         private set
+
+    // Guards the async load below: a voice the user picks before the saved
+    // value arrives must not be overwritten by that late result.
+    private var newsSpeechVoiceChangedByUser = false
+
+    init {
+        viewModelScope.launch {
+            val savedVoice = appPreferences.getNewsSpeechVoice()
+            if (!newsSpeechVoiceChangedByUser) {
+                newsSpeechVoice = savedVoice
+            }
+        }
+    }
 
     fun speechEngineDialogToggle() {
         isSpeechEngineDialog = !isSpeechEngineDialog
@@ -56,13 +69,20 @@ class SettingViewModel(
         if (isSpeechEngineDownloading) return
         speechEngineManager.delete()
         speechEngineInstalled = false
+        newsSpeechVoiceChangedByUser = true
         newsSpeechVoice = "nf2"
         viewModelScope.launch { appPreferences.changeNewsSpeechVoice("nf2") }
     }
 
     fun changeNewsSpeechVoice(value: String) {
         val safeValue = if (value == "nm2") "nm2" else "nf2"
-        if (newsSpeechVoice == safeValue) return
+        newsSpeechVoiceChangedByUser = true
+        if (newsSpeechVoice == safeValue) {
+            // Still persist: the saved value may not have loaded yet, so the
+            // stored choice could differ from what is currently shown.
+            viewModelScope.launch { appPreferences.changeNewsSpeechVoice(safeValue) }
+            return
+        }
         newsSpeechVoice = safeValue
         viewModelScope.launch { appPreferences.changeNewsSpeechVoice(safeValue) }
     }
