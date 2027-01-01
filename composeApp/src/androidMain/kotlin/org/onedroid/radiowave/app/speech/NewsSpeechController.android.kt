@@ -20,6 +20,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.withContext
 import org.koin.mp.KoinPlatform
 import org.onedroid.radiowave.app.utils.AppPreferences
@@ -39,7 +40,12 @@ actual class NewsSpeechController actual constructor(context: Any) {
         KoinPlatform.getKoin().get<AppPreferences>()
     }
 
+    actual var onSpeechUnavailable: ((String) -> Unit)? = null
     private var completion: (() -> Unit)? = null
+    private var initFailed = false
+    private var arabicAvailable = true
+    private var unavailableNotified = false
+    private var startedUtteranceId: String? = null
     private var pendingText: String? = null
     private var ready = false
     private var utteranceSequence = 0
@@ -58,17 +64,27 @@ actual class NewsSpeechController actual constructor(context: Any) {
             if (ready) {
                 // Some Android TV builds expose an incomplete TTS implementation.
                 // Voice discovery/configuration must never crash the bulletin activity.
-                runCatching { configureArabicVoice() }
+                arabicAvailable = runCatching { configureArabicVoice() }.getOrDefault(false)
                 pendingText?.let { text ->
                     pendingText = null
                     speakSystemNow(text)
                 }
+            } else {
+                // No TTS engine on this device (common on Android TV boxes).
+                // Previously pendingText/completion were dropped here, so the
+                // bulletin hung in silence after the opening theme.
+                initFailed = true
+                pendingText = null
+                notifyUnavailable()
+                val callback = completion
+                completion = null
+                callback?.invoke()
             }
         }
 
         runCatching {
             engine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-            override fun onStart(utteranceId: String?) = Unit
+            override fun onStart(utteranceId: String?) { startedUtteranceId = utteranceId }
 
             override fun onDone(utteranceId: String?) {
                 mainHandler.post {
@@ -84,6 +100,7 @@ actual class NewsSpeechController actual constructor(context: Any) {
             override fun onError(utteranceId: String?) {
                 mainHandler.post {
                     if (utteranceId == activeUtteranceId) {
+                        notifyUnavailable()
                         activeUtteranceId = null
                         val callback = completion
                         completion = null
@@ -95,7 +112,7 @@ actual class NewsSpeechController actual constructor(context: Any) {
         }
     }
 
-    private fun configureArabicVoice() {
+    private fun configureArabicVoice(): Boolean {
         val egyptianArabic = Locale("ar", "EG")
         val voices = runCatching { engine.voices.orEmpty() }.getOrDefault(emptySet())
 
@@ -120,17 +137,28 @@ actual class NewsSpeechController actual constructor(context: Any) {
             if (voiceStatus == TextToSpeech.SUCCESS) {
                 engine.setSpeechRate(0.94f)
                 engine.setPitch(1.0f)
-                return
+                return true
             }
         }
 
-        if (languageStatus == TextToSpeech.LANG_MISSING_DATA ||
-            languageStatus == TextToSpeech.LANG_NOT_SUPPORTED
-        ) {
-            engine.setLanguage(Locale("ar"))
+        var available = languageStatus != TextToSpeech.LANG_MISSING_DATA &&
+            languageStatus != TextToSpeech.LANG_NOT_SUPPORTED
+        if (!available) {
+            val genericStatus = engine.setLanguage(Locale("ar"))
+            available = genericStatus != TextToSpeech.LANG_MISSING_DATA &&
+                genericStatus != TextToSpeech.LANG_NOT_SUPPORTED
         }
         engine.setSpeechRate(0.94f)
         engine.setPitch(1.0f)
+        return available
+    }
+
+    private fun notifyUnavailable() {
+        if (unavailableNotified) return
+        unavailableNotified = true
+        val message = "لا يوجد صوت عربي على هذا الجهاز، فتعذرت قراءة الأخبار. " +
+            "ثبّت محرك الصوت الإضافي من إعدادات التطبيق لسماع النشرة."
+        mainHandler.post { onSpeechUnavailable?.invoke(message) }
     }
 
     actual fun warmUp() {
@@ -172,6 +200,7 @@ actual class NewsSpeechController actual constructor(context: Any) {
 
     actual fun speak(text: String, onDone: () -> Unit) {
         stop()
+        unavailableNotified = false
         completion = onDone
 
         val optionalEngineInstalled = runCatching { engineManager.isInstalled() }.getOrDefault(false)
@@ -181,9 +210,13 @@ actual class NewsSpeechController actual constructor(context: Any) {
             // Prepare pronunciations off the main thread for both Android TTS and TinyVoca.
             val requestId = utteranceSequence
             speechScope.launch {
-                val preparedText = withContext(Dispatchers.Default) {
-                    NewsSpeechTextNormalizer.prepare(text)
-                }
+                // On weak TV hardware dictionary warm-up + prepare can take
+                // very long; never let preparation silence the bulletin.
+                val preparedText = withTimeoutOrNull(15_000) {
+                    withContext(Dispatchers.Default) {
+                        NewsSpeechTextNormalizer.prepare(text)
+                    }
+                } ?: text
                 mainHandler.post {
                     if (requestId == utteranceSequence) {
                         if (ready) speakSystemNow(preparedText) else pendingText = preparedText
@@ -380,6 +413,13 @@ actual class NewsSpeechController actual constructor(context: Any) {
             callback?.invoke()
             return
         }
+        if (initFailed || (ready && !arabicAvailable)) {
+            notifyUnavailable()
+            val callback = completion
+            completion = null
+            callback?.invoke()
+            return
+        }
         if (!ready) {
             pendingText = text
             return
@@ -388,10 +428,30 @@ actual class NewsSpeechController actual constructor(context: Any) {
         utteranceSequence += 1
         val utteranceId = "me-radio-news-$utteranceSequence"
         activeUtteranceId = utteranceId
+        startedUtteranceId = null
+        runCatching {
+            engine.setAudioAttributes(
+                AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_MEDIA)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                    .build()
+            )
+        }
+        // Watchdog: some TV TTS engines accept speak() but never start.
+        mainHandler.postDelayed({
+            if (activeUtteranceId == utteranceId && startedUtteranceId != utteranceId) {
+                activeUtteranceId = null
+                notifyUnavailable()
+                val callback = completion
+                completion = null
+                callback?.invoke()
+            }
+        }, 8_000)
         val result = runCatching {
             engine.speak(cleanText, TextToSpeech.QUEUE_FLUSH, null, utteranceId)
         }.getOrDefault(TextToSpeech.ERROR)
         if (result == TextToSpeech.ERROR) {
+            notifyUnavailable()
             activeUtteranceId = null
             val callback = completion
             completion = null

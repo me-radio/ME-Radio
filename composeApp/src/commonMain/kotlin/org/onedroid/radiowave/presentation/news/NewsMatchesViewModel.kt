@@ -50,6 +50,15 @@ class NewsMatchesViewModel(
     private var themeBytes: ByteArray? = null
     private var separatorBytes: ByteArray? = null
 
+    init {
+        speechController.onSpeechUnavailable = { message ->
+            viewModelScope.launch {
+                newsError = message
+                if (isReading) stopReading()
+            }
+        }
+    }
+
     fun refreshNews() {
         if (isLoadingNews) return
         viewModelScope.launch {
@@ -110,6 +119,7 @@ class NewsMatchesViewModel(
         // Compile the dictionary, load speech models and synthesize the
         // bulletin intro while the opening theme plays, so speech starts
         // immediately when the theme ends.
+        newsError = null
         speechController.warmUp()
         speechController.prefetch(buildBulletinIntro())
         isReading = true
