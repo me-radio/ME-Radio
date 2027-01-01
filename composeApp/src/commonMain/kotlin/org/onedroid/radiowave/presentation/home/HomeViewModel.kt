@@ -47,8 +47,13 @@ class HomeViewModel(
         get() = if (selectedCategory == "الكل") radios
         else radios.filter { it.category == selectedCategory }
 
-    var savedRadios by mutableStateOf<List<Radio>>(emptyList())
-        private set
+    private var savedRadiosRaw by mutableStateOf<List<Radio>>(emptyList())
+
+    // Favorites follow catalog order (as in all stations), not the order
+    // they were added in. Favorites missing from the catalog keep their
+    // saved order after the catalog ones.
+    val savedRadios: List<Radio>
+        get() = sortFavoritesByCatalogOrder(savedRadiosRaw, radios)
 
     var showFavoritesOnly by mutableStateOf(false)
         private set
@@ -382,8 +387,8 @@ class HomeViewModel(
 
     private fun observeSavedRadio() {
         observeSaveJob?.cancel()
-        observeSaveJob = radioRepository.getSavedRadios().onEach { radios ->
-            savedRadios = radios
+        observeSaveJob = radioRepository.getSavedRadios().onEach { saved ->
+            savedRadiosRaw = saved
         }.launchIn(viewModelScope)
     }
 
