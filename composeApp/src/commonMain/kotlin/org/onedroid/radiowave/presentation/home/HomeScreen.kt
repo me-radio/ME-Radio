@@ -2,6 +2,7 @@ package org.onedroid.radiowave.presentation.home
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.layout.ContentScale
@@ -45,6 +46,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -242,6 +247,16 @@ fun HomeScreen(
 
 
     if (showExitOptions) {
+        val closeFocusRequester = remember { FocusRequester() }
+        val sleepFocusRequester = remember { FocusRequester() }
+        val backFocusRequester = remember { FocusRequester() }
+        // AlertDialog has no confirm button to receive initial focus, so
+        // D-pad focus never entered the body buttons on TV. Start on the
+        // safe option (رجوع).
+        LaunchedEffect(Unit) {
+            delay(100)
+            backFocusRequester.requestFocus()
+        }
         AlertDialog(
             onDismissRequest = { showExitOptions = false },
             title = { Text("إغلاق ME Radio") },
@@ -257,30 +272,34 @@ fun HomeScreen(
                         "اختر إغلاق التطبيق الآن أو تشغيل مؤقت النوم.",
                         modifier = Modifier.padding(bottom = 8.dp)
                     )
-                    TextButton(
-                        modifier = Modifier.fillMaxWidth(),
+                    ExitDialogButton(
+                        text = "إغلاق التطبيق",
+                        color = Color(0xFFFF8A80),
+                        focusRequester = closeFocusRequester,
+                        down = sleepFocusRequester,
                         onClick = {
                             showExitOptions = false
                             closeAppNow()
                         }
-                    ) {
-                        Text("إغلاق التطبيق", color = Color(0xFFFF8A80))
-                    }
-                    TextButton(
-                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    ExitDialogButton(
+                        text = "مؤقت النوم",
+                        color = Color(0xFFE8CC8B),
+                        focusRequester = sleepFocusRequester,
+                        up = closeFocusRequester,
+                        down = backFocusRequester,
                         onClick = {
                             showExitOptions = false
                             showSleepTimerOptions = true
                         }
-                    ) {
-                        Text("مؤقت النوم", color = Color(0xFFE8CC8B))
-                    }
-                    TextButton(
-                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    ExitDialogButton(
+                        text = "رجوع",
+                        color = Color(0xFFE8CC8B),
+                        focusRequester = backFocusRequester,
+                        up = sleepFocusRequester,
                         onClick = { showExitOptions = false }
-                    ) {
-                        Text("رجوع", color = Color(0xFFE8CC8B))
-                    }
+                    )
                 }
             },
             confirmButton = {},
@@ -507,4 +526,42 @@ private fun ShowAboutDialog(
             }
         }
     )
+}
+/**
+ * Full-width dialog action that is visibly focusable with a TV remote:
+ * gold background/border while focused, explicit D-pad up/down chain.
+ * Enter/center activation comes from TextButton's clickable semantics.
+ */
+@Composable
+private fun ExitDialogButton(
+    text: String,
+    color: Color,
+    focusRequester: FocusRequester,
+    up: FocusRequester? = null,
+    down: FocusRequester? = null,
+    onClick: () -> Unit
+) {
+    var focused by remember { mutableStateOf(false) }
+    TextButton(
+        modifier = Modifier
+            .fillMaxWidth()
+            .focusRequester(focusRequester)
+            .focusProperties {
+                if (up != null) this.up = up
+                if (down != null) this.down = down
+            }
+            .onFocusChanged { focused = it.isFocused }
+            .background(
+                if (focused) Color(0xFFC5A059) else Color.Transparent,
+                RoundedCornerShape(8.dp)
+            )
+            .border(
+                width = if (focused) 2.dp else 0.dp,
+                color = if (focused) Color(0xFFE8CC8B) else Color.Transparent,
+                shape = RoundedCornerShape(8.dp)
+            ),
+        onClick = onClick
+    ) {
+        Text(text, color = if (focused) Color(0xFF10243A) else color)
+    }
 }
