@@ -52,7 +52,7 @@ internal object RadioPlaybackConfig {
  * Media3 opens the master playlist, child playlists and media segments through
  * this resolver, so the same fresh signature is applied to every HLS resource.
  */
-@OptIn(UnstableApi::class)
+@UnstableApi
 private object NogoumStreamResolver {
     private const val API_URL = "https://www.nogoumfm.net/wp-json/nogoum/v1/stream"
     private const val STREAM_HOST = "live-audio.nogoumfm.net"
@@ -218,6 +218,7 @@ class RadioPlaybackService : MediaLibraryService() {
             )
         )
 
+        @UnstableApi
         override fun onGetItem(
             session: MediaLibrarySession,
             browser: MediaSession.ControllerInfo,
@@ -251,7 +252,7 @@ class RadioPlaybackService : MediaLibraryService() {
         }
     }
 
-    @OptIn(UnstableApi::class)
+    @UnstableApi
     override fun onCreate() {
         super.onCreate()
 
