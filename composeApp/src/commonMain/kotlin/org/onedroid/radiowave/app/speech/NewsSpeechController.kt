@@ -6,6 +6,13 @@ expect class NewsSpeechController(context: Any) {
      *  speech engine installed), instead of failing silently. */
     var onSpeechUnavailable: ((String) -> Unit)?
 
+    /** Called when the optional engine is disabled after a native failure;
+     *  speech falls back to system TTS and the bulletin continues. */
+    var onEngineDisabled: ((String) -> Unit)?
+
+    /** One-time Arabic notice if a previous launch crashed in the engine. */
+    fun consumeEngineCrashNotice(): String?
+
     /**
      * Speak [text]. With [skipDictionary] the text is fixed/pre-normalized
      * (bulletin intro/outro) and bypasses the pronunciation dictionary,
