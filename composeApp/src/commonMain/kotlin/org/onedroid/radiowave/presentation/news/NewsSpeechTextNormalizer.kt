@@ -766,10 +766,7 @@ internal object NewsSpeechTextNormalizer {
                     }
                 }
                 Triple(
-                    Regex(
-                        "(?<![\\p{L}\\p{M}\\p{N}])$sourcePattern(?![\\p{L}\\p{M}\\p{N}])",
-                        RegexOption.IGNORE_CASE
-                    ),
+                    "(?<![\\p{L}\\p{M}\\p{N}])$sourcePattern(?![\\p{L}\\p{M}\\p{N}])",
                     pronunciation,
                     stripMarks(source).lowercase()
                 )
