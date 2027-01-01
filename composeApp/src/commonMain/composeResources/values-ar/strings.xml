@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Content descriptions (accessibility) -->
+    <string name="play">تشغيل</string>
+    <string name="pause">إيقاف مؤقت</string>
+    <string name="volume_up">رفع الصوت</string>
+    <string name="volume_down">خفض الصوت</string>
+    <string name="info">معلومات</string>
+    <string name="settings">الإعدادات</string>
+    <string name="search">بحث</string>
+    <string name="back">رجوع</string>
+    <string name="right_arrow">السهم التالي</string>
+    <string name="radio_cover">شعار المحطة</string>
+    <string name="radio_cover_background">خلفية شعار المحطة</string>
+    <string name="save">حفظ في المفضلة</string>
+    <string name="saved">محفوظة في المفضلة</string>
+    <string name="share">مشاركة</string>
+    <string name="webpage">صفحة الويب</string>
+    <string name="app_icon">أيقونة التطبيق</string>
+    <string name="live_indicator">مؤشر البث المباشر</string>
+    <string name="clear_data">مسح</string>
+    <string name="close">إغلاق</string>
+</resources>

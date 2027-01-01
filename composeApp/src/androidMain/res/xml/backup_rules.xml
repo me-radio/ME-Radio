@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Pre-Android 12 equivalent of data_extraction_rules.xml (item 12). -->
+<full-backup-content>
+    <include domain="database" path="RadioWave.db" />
+    <include domain="file" path="setting.preferences_pb" />
+</full-backup-content>
