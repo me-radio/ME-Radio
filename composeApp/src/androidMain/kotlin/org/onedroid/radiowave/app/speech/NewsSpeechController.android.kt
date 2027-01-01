@@ -17,6 +17,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.koin.mp.KoinPlatform
@@ -43,6 +45,10 @@ actual class NewsSpeechController actual constructor(context: Any) {
     private var utteranceSequence = 0
     private var activeUtteranceId: String? = null
     private var synthesisJob: Job? = null
+    private var prefetchJob: Job? = null
+    @Volatile private var prefetchText: String? = null
+    @Volatile private var prefetchedAudio: FloatArray? = null
+    @Volatile private var prefetchedForText: String? = null
     @Volatile private var activeAudioTrack: AudioTrack? = null
     private lateinit var engine: TextToSpeech
 
@@ -127,6 +133,43 @@ actual class NewsSpeechController actual constructor(context: Any) {
         engine.setPitch(1.0f)
     }
 
+    actual fun warmUp() {
+        speechScope.launch {
+            withContext(Dispatchers.Default) {
+                // Compile the ~960 dictionary regexes and load ONNX models
+                // before the opening theme ends, not after it.
+                runCatching { NewsSpeechTextNormalizer.warmUp() }
+                if (runCatching { engineManager.isInstalled() }.getOrDefault(false)) {
+                    runCatching { engineManager.runtimeBridge().initialize() }
+                }
+            }
+        }
+    }
+
+    actual fun prefetch(text: String) {
+        if (text == prefetchText || text == prefetchedForText) return
+        if (!runCatching { engineManager.isInstalled() }.getOrDefault(false)) return
+        prefetchJob?.cancel()
+        prefetchText = text
+        prefetchJob = speechScope.launch {
+            try {
+                val preparedText = withContext(Dispatchers.Default) {
+                    NewsSpeechTextNormalizer.prepare(text)
+                }
+                val audio = synthesizeWithTinyVoca(preparedText)
+                if (prefetchText == text) {
+                    prefetchedAudio = audio
+                    prefetchedForText = text
+                }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Throwable) {
+                // Prefetch is best-effort; speak() synthesizes normally.
+                if (prefetchText == text) prefetchText = null
+            }
+        }
+    }
+
     actual fun speak(text: String, onDone: () -> Unit) {
         stop()
         completion = onDone
@@ -154,53 +197,114 @@ actual class NewsSpeechController actual constructor(context: Any) {
         val requestId = utteranceSequence
         synthesisJob = speechScope.launch {
             var preparedText = text
+            var playedAny = false
             try {
+                // Audio prefetched during the opening theme / stinger.
+                if (prefetchText == text) {
+                    prefetchJob?.join()
+                } else {
+                    // Stale prefetch would block the shared ONNX bridge.
+                    prefetchJob?.cancel()
+                    prefetchText = null
+                }
+                val cached = if (prefetchedForText == text) prefetchedAudio else null
+                if (cached != null) {
+                    prefetchedAudio = null
+                    prefetchedForText = null
+                    if (requestId != utteranceSequence) return@launch
+                    playedAny = true
+                    playGeneratedAudio(cached, requestId, finish = true)
+                    return@launch
+                }
+
                 preparedText = withContext(Dispatchers.Default) {
                     NewsSpeechTextNormalizer.prepare(text)
                 }
-                val audio = synthesizeWithTinyVoca(preparedText)
+                val (phrases, voice) = phonemize(preparedText)
                 if (requestId != utteranceSequence) return@launch
-                playGeneratedAudio(audio, requestId)
+
+                // Stream phrase by phrase: first audio starts after the
+                // first phrase is synthesized, and the next phrase is
+                // synthesized while the current one plays. Previously the
+                // whole bulletin was synthesized before any playback.
+                coroutineScope {
+                    var nextAudio = async(Dispatchers.Default) {
+                        synthesizePhrase(phrases.first(), voice)
+                    }
+                    phrases.forEachIndexed { index, _ ->
+                        val audio = nextAudio.await()
+                        if (index < phrases.lastIndex) {
+                            val nextPhrase = phrases[index + 1]
+                            nextAudio = async(Dispatchers.Default) {
+                                synthesizePhrase(nextPhrase, voice)
+                            }
+                        }
+                        if (requestId != utteranceSequence) return@coroutineScope
+                        playedAny = true
+                        val withPause = if (index < phrases.lastIndex) {
+                            audio + FloatArray((SAMPLE_RATE * 0.16f).toInt())
+                        } else {
+                            audio
+                        }
+                        playGeneratedAudio(withPause, requestId, finish = index == phrases.lastIndex)
+                    }
+                }
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Throwable) {
-                mainHandler.post {
-                    if (requestId == utteranceSequence) {
-                        if (ready) speakSystemNow(preparedText) else pendingText = preparedText
+                if (playedAny) {
+                    // Do not repeat already-played speech via system TTS.
+                    finishGeneratedSpeech(requestId)
+                } else {
+                    mainHandler.post {
+                        if (requestId == utteranceSequence) {
+                            if (ready) speakSystemNow(preparedText) else pendingText = preparedText
+                        }
                     }
                 }
             }
         }
     }
 
-    private suspend fun synthesizeWithTinyVoca(text: String): FloatArray = withContext(Dispatchers.Default) {
+    private suspend fun phonemize(text: String) = withContext(Dispatchers.Default) {
         val bridge = engineManager.runtimeBridge()
         bridge.initialize()
 
         val expandedText = ArabicNumberExpander.expand(text)
         val phrases = ArabicPhonemizer(CattArabicDiacritizer(bridge)).phonemize(expandedText)
         if (phrases.isEmpty()) throw IllegalArgumentException("لا يوجد نص عربي صالح للنطق")
-
-        val voice = if (appPreferences.getNewsSpeechVoice() == "nm2") 3 else 2
-        val output = ArrayList<Float>()
-        val silenceSamples = (SAMPLE_RATE * 0.16f).toInt()
-
-        phrases.forEachIndexed { index, phrase ->
-            if (phrase.ids.size > MAX_PHONEMES) {
-                throw IllegalArgumentException("النص أطول من الحد المسموح للنطق في مقطع واحد")
-            }
-            val samples = bridge.runTinyVoca(phrase.ids, phrase.stress, voice)
-            val peak = samples.maxOfOrNull { abs(it) } ?: 0f
-            val gain = if (peak > 0.0001f) min(TARGET_PEAK / peak, MAX_GAIN) else 1f
-            samples.forEach { sample -> output += (sample * gain).coerceIn(-1f, 1f) }
-            if (index < phrases.lastIndex) repeat(silenceSamples) { output += 0f }
+        if (phrases.any { it.ids.size > MAX_PHONEMES }) {
+            throw IllegalArgumentException("النص أطول من الحد المسموح للنطق في مقطع واحد")
         }
-        output.toFloatArray()
+        val voice = if (appPreferences.getNewsSpeechVoice() == "nm2") 3 else 2
+        phrases to voice
     }
 
-    private suspend fun playGeneratedAudio(samples: FloatArray, requestId: Int) {
+    private fun synthesizePhrase(phrase: ArabicPhonemized, voice: Int): FloatArray {
+        val bridge = engineManager.runtimeBridge()
+        val samples = bridge.runTinyVoca(phrase.ids, phrase.stress, voice)
+        val peak = samples.maxOfOrNull { abs(it) } ?: 0f
+        val gain = if (peak > 0.0001f) min(TARGET_PEAK / peak, MAX_GAIN) else 1f
+        return FloatArray(samples.size) { index ->
+            (samples[index] * gain).coerceIn(-1f, 1f)
+        }
+    }
+
+    private suspend fun synthesizeWithTinyVoca(text: String): FloatArray {
+        val (phrases, voice) = phonemize(text)
+        val output = ArrayList<Float>()
+        val silenceSamples = (SAMPLE_RATE * 0.16f).toInt()
+        phrases.forEachIndexed { index, phrase ->
+            val samples = withContext(Dispatchers.Default) { synthesizePhrase(phrase, voice) }
+            samples.forEach { output += it }
+            if (index < phrases.lastIndex) repeat(silenceSamples) { output += 0f }
+        }
+        return output.toFloatArray()
+    }
+
+    private suspend fun playGeneratedAudio(samples: FloatArray, requestId: Int, finish: Boolean) {
         if (samples.isEmpty()) {
-            finishGeneratedSpeech(requestId)
+            if (finish) finishGeneratedSpeech(requestId)
             return
         }
 
@@ -247,7 +351,7 @@ actual class NewsSpeechController actual constructor(context: Any) {
             while (requestId == utteranceSequence && track.playbackHeadPosition < pcm.size) {
                 delay(20)
             }
-            if (requestId == utteranceSequence) finishGeneratedSpeech(requestId)
+            if (finish && requestId == utteranceSequence) finishGeneratedSpeech(requestId)
         } finally {
             runCatching { track?.pause() }
             runCatching { track?.flush() }

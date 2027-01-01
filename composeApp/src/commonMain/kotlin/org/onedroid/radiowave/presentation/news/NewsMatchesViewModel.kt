@@ -107,12 +107,16 @@ class NewsMatchesViewModel(
         }
         speechController.stop()
         audioController.stop()
+        // Compile the dictionary, load speech models and synthesize the
+        // bulletin intro while the opening theme plays, so speech starts
+        // immediately when the theme ends.
+        speechController.warmUp()
+        speechController.prefetch(buildBulletinIntro())
         isReading = true
         isSpeechPaused = false
         phase = BulletinPhase.OPENING
         viewModelScope.launch {
             try {
-                // Keep dictionary warm-up disabled during the optional offline speech-engine test.
                 // Load the theme first so the opening music can start without waiting for speech preparation.
                 val bytes = themeBytes ?: loadThemeBytes().also { themeBytes = it }
                 separatorBytes = separatorBytes ?: loadSeparatorBytes()
@@ -194,14 +198,17 @@ class NewsMatchesViewModel(
     private fun speakBulletinIntro() {
         if (!isReading || isSpeechPaused || news.isEmpty()) return
         phase = BulletinPhase.INTRO
+        speechController.speak(buildBulletinIntro()) {
+            viewModelScope.launch { if (isReading && !isSpeechPaused) speakSelected() }
+        }
+    }
+
+    private fun buildBulletinIntro(): String {
         val date = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date
         val weekday = listOf("الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت", "الأحد")[date.dayOfWeek.ordinal]
         val gregorianMonths = listOf("يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر")
         val hijri = toTabularHijri(date.toEpochDays() + 2_440_588)
-        val intro = "إليكم أبرز أخبار اليوم، نقرأها لكم يوم $weekday، الموافق ${date.dayOfMonth} من شهر ${gregorianMonths[date.monthNumber - 1]} لعام ${date.year} ميلاديًا، ويوافق ${hijri.third} من شهر ${hijri.second} لعام ${hijri.first} هجريًا. نبدأ الآن نشرتنا الإخبارية."
-        speechController.speak(intro) {
-            viewModelScope.launch { if (isReading && !isSpeechPaused) speakSelected() }
-        }
+        return "إليكم أبرز أخبار اليوم، نقرأها لكم يوم $weekday، الموافق ${date.dayOfMonth} من شهر ${gregorianMonths[date.monthNumber - 1]} لعام ${date.year} ميلاديًا، ويوافق ${hijri.third} من شهر ${hijri.second} لعام ${hijri.first} هجريًا. نبدأ الآن نشرتنا الإخبارية."
     }
 
     private fun toTabularHijri(julianDay: Int): Triple<Int, String, Int> {
@@ -222,19 +229,20 @@ class NewsMatchesViewModel(
         speakNewsItem(news[selectedNewsIndex])
     }
 
+    private fun spokenText(item: RadioNewsItem): String = buildString {
+        // Natural pauses help the speech engine distinguish the headline from its details.
+        append(item.title.trim().trimEnd('.', '،', ':', ';'))
+        if (item.summary.isNotBlank() && item.summary != item.title) {
+            append("… ")
+            append(item.summary.trim())
+        }
+        append("…")
+    }
+
     private fun speakNewsItem(item: RadioNewsItem) {
         if (!isReading || isSpeechPaused) return
         phase = BulletinPhase.STORY
-        val spokenText = buildString {
-            // Natural pauses help the speech engine distinguish the headline from its details.
-            append(item.title.trim().trimEnd('.', '،', ':', ';'))
-            if (item.summary.isNotBlank() && item.summary != item.title) {
-                append("… ")
-                append(item.summary.trim())
-            }
-            append("…")
-        }
-        speechController.speak(spokenText) {
+        speechController.speak(spokenText(item)) {
             viewModelScope.launch {
                 if (!isReading || isSpeechPaused) return@launch
                 // Read chronologically: move from the oldest item (last index)
@@ -253,6 +261,10 @@ class NewsMatchesViewModel(
     private fun playStinger() {
         if (!isReading || isSpeechPaused) return
         phase = BulletinPhase.STINGER
+        // Synthesize the next story while the separator plays.
+        if (selectedNewsIndex in news.indices) {
+            speechController.prefetch(spokenText(news[selectedNewsIndex]))
+        }
         // Play the dedicated Breaking News Intro 05 separator between stories.
         val bytes = separatorBytes ?: run {
             speakSelected()

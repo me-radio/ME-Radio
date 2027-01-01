@@ -164,6 +164,33 @@ internal object NewsSpeechTextNormalizer {
         "الصواريخ الباليستية" to "الصَّوَارِيخ الْبَالِيسْتِيَّة",
         "الباليستية" to "الْبَالِيسْتِيَّة", "المسيّرات" to "الْمُسَيَّرَات",
         "الطائرات المسيّرة" to "الطَّائِرَات الْمُسَيَّرَة",
+        // Drone contexts for مسيرة (مُسَيَّرَة). Standalone مسيرة is NOT
+        // replaced: it also means a march/procession (مَسِيرَة). Longer
+        // march phrases below win by phrase-length priority.
+        "الطائرات المسيرة" to "الطَّائِرَات الْمُسَيَّرَة",
+        "طائرات مسيرة" to "طَائِرَات مُسَيَّرَة",
+        "طائرات مسيّرة" to "طَائِرَات مُسَيَّرَة",
+        "المسيرات بدون طيار" to "الْمُسَيَّرَات بِدُون طَيَّار",
+        "مسيرات بدون طيار" to "مُسَيَّرَات بِدُون طَيَّار",
+        "المسيرة بدون طيار" to "الْمُسَيَّرَة بِدُون طَيَّار",
+        "مسيرة بدون طيار" to "مُسَيَّرَة بِدُون طَيَّار",
+        "الطائرات بدون طيار" to "الطَّائِرَات بِدُون طَيَّار",
+        "طائرات بدون طيار" to "طَائِرَات بِدُون طَيَّار",
+        "الطائرة بدون طيار" to "الطَّائِرَة بِدُون طَيَّار",
+        "طائرة بدون طيار" to "طَائِرَة بِدُون طَيَّار",
+        "المسيرات" to "الْمُسَيَّرَات",
+        // March contexts, protected from the drone reading above.
+        "المسيرات الاحتجاجية" to "الْمَسِيرَات الِاحْتِجَاجِيَّة",
+        "مسيرات احتجاجية" to "مَسِيرَات احْتِجَاجِيَّة",
+        "المسيرة الاحتجاجية" to "الْمَسِيرَة الِاحْتِجَاجِيَّة",
+        "مسيرة احتجاجية" to "مَسِيرَة احْتِجَاجِيَّة",
+        "مسيرة شعبية" to "مَسِيرَة شَعْبِيَّة",
+        "مسيرة سلمية" to "مَسِيرَة سِلْمِيَّة",
+        "مسيرة حاشدة" to "مَسِيرَة حَاشِدَة",
+        "المسيرات الشعبية" to "الْمَسِيرَات الشَّعْبِيَّة",
+        "مسيرات شعبية" to "مَسِيرَات شَعْبِيَّة",
+        "المسيرات السلمية" to "الْمَسِيرَات السِّلْمِيَّة",
+        "مسيرات سلمية" to "مَسِيرَات سِلْمِيَّة",
         "الدرونز" to "الدُّرُونْز", "الهايبرسونيك" to "الْهَايْبَرْسُونِك",
         "الدفاع الجوي" to "الدِّفَاع الْجَوِّي", "حاملة الطائرات" to "حَامِلَة الطَّائِرَات",
         "وقف إطلاق النار" to "وَقْف إِطْلَاق النَّار",
@@ -278,7 +305,8 @@ internal object NewsSpeechTextNormalizer {
         "منخفض جوي" to "مُنْخَفَض جَوِّي",
         "المنخفض الجوي" to "الْمُنْخَفَض الْجَوِّي",
         "المنخفضات الجوية" to "الْمُنْخَفَضَات الْجَوِّيَّة",
-        "السيول" to "السُّيُول", "سيول" to "سُيُول",
+        "السيول" to "السُّيُول", "سيول جارفة" to "سُيُول جَارِفَة",
+        "السيول الجارفة" to "السُّيُول الْجَارِفَة",
         "ممرات إنسانية" to "مَمَرَّات إِنْسَانِيَّة",
         "مضخات سحب المياه" to "مِضَخَّات سَحْب الْمِيَاه",
         "البيوت المتنقلة" to "الْبُيُوت الْمُتَنَقِّلَة",
@@ -338,7 +366,6 @@ internal object NewsSpeechTextNormalizer {
         "الملف" to "الْمِلَفّ", "ملف" to "مِلَفّ",
         "ملفّات" to "مِلَفَّات", "ملفّ" to "مِلَفّ",
         "البرلمان" to "الْبَرْلَمَان", "برلمان" to "بَرْلَمَان",
-        "البرلماني" to "الْبَرْلَمَانِي", "برلماني" to "بَرْلَمَانِي",
         "البرلمانية" to "الْبَرْلَمَانِيَّة", "برلمانية" to "بَرْلَمَانِيَّة",
         "البرلمانيون" to "الْبَرْلَمَانِيُّون", "برلمانيون" to "بَرْلَمَانِيُّون",
         "مجلس النواب" to "مَجْلِس النُّوَّاب",
@@ -714,7 +741,16 @@ internal object NewsSpeechTextNormalizer {
         "عمّان" to "عَمَّان",
         "نهر الفرات" to "نَهْر الْفُرَات",
         "نهر دجلة" to "نَهْر دِجْلَة",
-        "محطة الضبعة النووية" to "مَحَطَّة الضَّبْعَة النَّوَوِيَّة"
+        "محطة الضبعة النووية" to "مَحَطَّة الضَّبْعَة النَّوَوِيَّة",
+        // Common terms added in dictionary review
+        "الأهلي" to "الْأَهْلِي", "الزمالك" to "الزَّمَالِك",
+        "كأس العالم" to "كَأْس الْعَالَم",
+        "البنك المركزي" to "الْبَنْك الْمَرْكَزِي",
+        "درجات الحرارة" to "دَرَجَات الْحَرَارَة",
+        "المستوطنين" to "الْمُسْتَوْطِنِين", "المستوطنون" to "الْمُسْتَوْطِنُون",
+        "الرهائن" to "الرَّهَائِن", "الأسرى" to "الْأَسْرَى",
+        "وزارة الصحة" to "وِزَارَة الصِّحَّة",
+        "وزارة الداخلية" to "وِزَارَة الدَّاخِلِيَّة"
     )
 
     private val compiledEntries by lazy {
@@ -729,12 +765,19 @@ internal object NewsSpeechTextNormalizer {
                         }
                     }
                 }
-                Regex(
-                    "(?<![\\p{L}\\p{M}\\p{N}])$sourcePattern(?![\\p{L}\\p{M}\\p{N}])",
-                    RegexOption.IGNORE_CASE
-                ) to pronunciation
+                Triple(
+                    Regex(
+                        "(?<![\\p{L}\\p{M}\\p{N}])$sourcePattern(?![\\p{L}\\p{M}\\p{N}])",
+                        RegexOption.IGNORE_CASE
+                    ),
+                    pronunciation,
+                    stripMarks(source).lowercase()
+                )
             }
     }
+
+    private fun stripMarks(text: String): String =
+        text.filterNot { it in '\u064B'..'\u065F' || it == '\u0670' || it == 'ـ' }
 
     /** Compile the pronunciation rules before playback, off the UI thread. */
     fun warmUp() {
@@ -743,9 +786,34 @@ internal object NewsSpeechTextNormalizer {
 
     fun prepare(text: String): String {
         var result = text.replace("ـ", "")
-        for ((pattern, pronunciation) in compiledEntries) {
-            result = pattern.replace(result, pronunciation)
+        // Prefilter: an entry can only match if its undiacritized source is a
+        // substring of the undiacritized text, so most of the ~960 regexes
+        // are skipped with a cheap substring check. The plain copy is
+        // refreshed after every actual replacement, which preserves the
+        // exact sequential replacement semantics.
+        var plain = stripMarks(result).lowercase()
+        // Replacements are parked behind private-use placeholders so a
+        // shorter entry cannot re-match the diacritized output of a longer
+        // phrase (e.g. المسيرات re-matching الْمَسِيرَات from
+        // المسيرات الاحتجاجية, or سيول re-matching سُيُول جَارِفَة).
+        val parked = mutableListOf<String>()
+        for ((pattern, pronunciation, plainSource) in compiledEntries) {
+            if (plainSource !in plain) continue
+            val replaced = pattern.replace(result) {
+                parked.add(pronunciation)
+                "\uE000${parked.lastIndex}\uE001"
+            }
+            if (replaced != result) {
+                result = replaced
+                plain = stripMarks(result).lowercase()
+            }
         }
-        return result
+        parked.forEachIndexed { index, pronunciation ->
+            result = result.replace("\uE000$index\uE001", pronunciation)
+        }
+        // Numbers last: dictionary phrases containing digits (كوفيد-19,
+        // رؤية مصر 2030) are already consumed, and dictionary output has
+        // no digits for the number stage to mangle.
+        return NewsSpeechNumberNormalizer.normalize(result)
     }
 }
