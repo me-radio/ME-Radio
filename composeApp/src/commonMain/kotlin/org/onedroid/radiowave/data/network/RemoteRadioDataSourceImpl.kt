@@ -68,48 +68,35 @@ class RemoteRadioDataSourceImpl(
     }
 
     @OptIn(ExperimentalResourceApi::class)
-    override suspend fun fetchMEStations(
-        forceRefresh: Boolean
-    ): Result<List<MEStationDto>, DataError.Remote> = coroutineScope {
+    override suspend fun fetchMEStations(): Result<List<MEStationDto>, DataError.Remote> =
+        coroutineScope {
         val json = Json { ignoreUnknownKeys = true }
         val nowMs = Clock.System.now().toEpochMilliseconds()
 
-        // The GitHub catalog changes rarely, so reuse the on-device copy for
-        // up to CATALOG_TTL_MS instead of downloading it on every launch.
-        // forceRefresh (manual refresh / playback retry) always goes remote.
-        val cachedText = appPreferences.getCachedStationCatalog()
-        val cachedStations = cachedText?.let { text ->
+        // Last valid on-device catalog, used only as an offline/failure
+        // fallback. The catalog itself is downloaded fresh on every launch
+        // so stations.json edits reach users immediately.
+        val cachedStations = appPreferences.getCachedStationCatalog()?.let { text ->
             try {
                 json.decodeFromString<List<MEStationDto>>(text)
             } catch (_: Exception) {
                 null
             }
         }
-        val cacheIsFresh = cachedStations != null && isCatalogCacheFresh(
-            fetchedAtMs = appPreferences.getCachedStationCatalogFetchedAt(),
-            nowMs = nowMs,
-            ttlMs = CATALOG_TTL_MS,
-            forceRefresh = forceRefresh,
-        )
 
         // Catalog and Maspero are independent: fetch them in parallel.
         // Maspero URLs are signed and may expire, so that feed is always
         // fetched fresh with cache-busting, exactly as before.
         val catalogDeferred = async {
-            if (cacheIsFresh) {
-                null
-            } else {
-                safeCall<String> {
-                    httpClient.get(ME_RADIO_CATALOG_URL) {
-                        if (forceRefresh) {
-                            // Bypass HTTP caches so a manual refresh sees
-                            // stations.json edits immediately.
-                            parameter("_refresh", nowMs)
-                            header("Cache-Control", "no-cache, no-store")
-                            header("Pragma", "no-cache")
-                        }
-                        header("Accept", "application/json, text/plain, */*")
-                    }
+            // GitHub is the source of truth. A cache-busting query and
+            // no-cache headers make stations.json edits visible on the
+            // very next app open.
+            safeCall<String> {
+                httpClient.get(ME_RADIO_CATALOG_URL) {
+                    parameter("_refresh", nowMs)
+                    header("Accept", "application/json, text/plain, */*")
+                    header("Cache-Control", "no-cache, no-store")
+                    header("Pragma", "no-cache")
                 }
             }
         }
@@ -138,11 +125,10 @@ class RemoteRadioDataSourceImpl(
             }
         }
 
-        // Save only a successfully decoded remote catalog, with its fetch
-        // time for the TTL check. If GitHub is unavailable or returns
-        // invalid JSON, use the last valid local copy.
+        // Save only a successfully decoded remote catalog. If GitHub is
+        // unavailable or returns invalid JSON, use the last valid local copy.
         if (remoteStations != null && remoteText != null) {
-            appPreferences.saveCachedStationCatalog(remoteText, nowMs)
+            appPreferences.saveCachedStationCatalog(remoteText)
         }
 
         val catalog = remoteStations
@@ -154,7 +140,7 @@ class RemoteRadioDataSourceImpl(
             } catch (_: Exception) {
                 return@coroutineScope when (remoteCatalog) {
                     is Result.Error -> remoteCatalog
-                    else -> Result.Error(DataError.Remote.UNKNOWN)
+                    is Result.Success -> Result.Error(DataError.Remote.UNKNOWN)
                 }
             }
 
@@ -209,9 +195,6 @@ class RemoteRadioDataSourceImpl(
     private companion object {
         const val ME_RADIO_CATALOG_URL =
             "https://raw.githubusercontent.com/me-radio/ME-Radio/main/composeApp/src/commonMain/composeResources/files/stations.json"
-        // How long a downloaded station catalog is reused before the next
-        // launch downloads it again. Manual refresh bypasses this.
-        const val CATALOG_TTL_MS = 6L * 60 * 60 * 1000
         const val MASPERO_STREAMS_URL =
             "https://raw.githubusercontent.com/me-radio/maspero-stream-finder/main/maspero-streams.json"
     }
@@ -238,21 +221,4 @@ internal fun normalizeStationName(value: String): String =
 internal fun isValidLiveStreamUrl(url: String?): Boolean {
     val trimmed = url?.trim().orEmpty()
     return trimmed.startsWith("https://") && trimmed.contains(".m3u8", ignoreCase = true)
-}
-
-/**
- * Decides whether the on-device station catalog is fresh enough to skip the
- * network. A missing/unknown fetch time (0) or a clock that moved backwards
- * counts as stale, and forceRefresh always bypasses the cache. Extracted
- * for unit testing.
- */
-internal fun isCatalogCacheFresh(
-    fetchedAtMs: Long,
-    nowMs: Long,
-    ttlMs: Long,
-    forceRefresh: Boolean,
-): Boolean {
-    if (forceRefresh || fetchedAtMs <= 0L) return false
-    val ageMs = nowMs - fetchedAtMs
-    return ageMs in 0 until ttlMs
 }

@@ -16,5 +16,5 @@ interface RemoteRadioDataSource {
         limit: Int
     ): Result<List<RadioSearchResponseDto>, DataError.Remote>
 
-    suspend fun fetchMEStations(forceRefresh: Boolean = false): Result<List<MEStationDto>, DataError.Remote>
+    suspend fun fetchMEStations(): Result<List<MEStationDto>, DataError.Remote>
 }
