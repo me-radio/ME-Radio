@@ -23,7 +23,7 @@ plugins {
 
 kotlin {
     compilerOptions { freeCompilerArgs.add("-Xexpect-actual-classes") }
-    androidTarget { compilerOptions { jvmTarget.set(JvmTarget.JVM_22) } }
+    androidTarget { compilerOptions { jvmTarget.set(JvmTarget.JVM_17) } }
     room { schemaDirectory("$projectDir/schemas") }
     sourceSets {
         androidMain.dependencies {
@@ -99,8 +99,8 @@ android {
         }
     }
     compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_22
-        targetCompatibility = JavaVersion.VERSION_22
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
         isCoreLibraryDesugaringEnabled = true
     }
 }
