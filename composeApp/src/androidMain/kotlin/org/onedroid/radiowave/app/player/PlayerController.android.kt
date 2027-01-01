@@ -120,6 +120,7 @@ import org.onedroid.radiowave.presentation.home.components.RadioDetails
 import radiowave.composeapp.generated.resources.Res
 import radiowave.composeapp.generated.resources.broken_image_radio
 import radiowave.composeapp.generated.resources.detecting
+import radiowave.composeapp.generated.resources.now_playing
 import radiowave.composeapp.generated.resources.station_error
 import radiowave.composeapp.generated.resources.station_loading
 import radiowave.composeapp.generated.resources.station_retry
