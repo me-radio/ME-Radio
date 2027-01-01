@@ -17,7 +17,9 @@
     <string name="share">مشاركة</string>
     <string name="webpage">صفحة الويب</string>
     <string name="app_icon">أيقونة التطبيق</string>
-    <string name="live_indicator">مؤشر البث المباشر</string>
+    <string name="station_loading">جارٍ تحميل المحطة…</string>
+    <string name="station_error">المحطة لا تعمل حاليًا</string>
+    <string name="station_retry">إعادة المحاولة</string>
     <string name="clear_data">مسح</string>
     <string name="close">إغلاق</string>
 </resources>

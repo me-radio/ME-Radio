@@ -1,6 +1,5 @@
 package org.onedroid.radiowave.app.player
 
-import android.annotation.SuppressLint
 import android.content.ComponentName
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -49,8 +48,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -64,6 +63,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.focus.FocusRequester
@@ -73,12 +76,9 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -109,7 +109,6 @@ import kotlinx.coroutines.launch
 import com.google.common.util.concurrent.ListenableFuture
 import java.util.concurrent.Executor
 import org.jetbrains.compose.resources.stringResource
-import org.onedroid.radiowave.R
 import org.onedroid.radiowave.app.theme.small
 import org.onedroid.radiowave.app.theme.thin
 import org.onedroid.radiowave.domain.Radio
@@ -121,8 +120,10 @@ import org.onedroid.radiowave.presentation.home.components.RadioDetails
 import radiowave.composeapp.generated.resources.Res
 import radiowave.composeapp.generated.resources.broken_image_radio
 import radiowave.composeapp.generated.resources.detecting
-import radiowave.composeapp.generated.resources.live_indicator
 import radiowave.composeapp.generated.resources.now_playing
+import radiowave.composeapp.generated.resources.station_error
+import radiowave.composeapp.generated.resources.station_loading
+import radiowave.composeapp.generated.resources.station_retry
 import radiowave.composeapp.generated.resources.unable_to_detect
 
 actual class PlayerController(private val context: Context) : PlayerRepository {
@@ -272,7 +273,7 @@ actual class PlayerController(private val context: Context) : PlayerRepository {
             onStationClick = onStationClick,
             onShareClick = onShareClick,
             onWebpageClick = onWebpageClick,
-            statusContent = { PlayerStatusIndicator(onRetryClick) },
+            statusContent = { PlayerStatusBanner(onRetryClick) },
             useStationGrid = useStationGrid,
             showScreenOffButton = useStationGrid,
             onScreenOffClick = { isScreenBlanked = true }
@@ -643,31 +644,21 @@ actual class PlayerController(private val context: Context) : PlayerRepository {
         }
     }
 
-    @SuppressLint("DefaultLocale")
+    /**
+     * In-screen status banner shown only while the stream is loading or
+     * after a playback error. There is no permanent status strip: during
+     * normal playback nothing is rendered here.
+     */
     @Composable
-    private fun PlayerStatusIndicator(onRetryClick: () -> Unit) {
-
+    private fun PlayerStatusBanner(onRetryClick: () -> Unit) {
         val playbackState = remember { mutableIntStateOf(player?.playbackState ?: Player.STATE_IDLE) }
         val hasError = remember { mutableStateOf(false) }
         var playbackError by remember { mutableStateOf<PlaybackException?>(null) }
-        val currentVolumeState = remember { mutableIntStateOf(getCurrentVolume()) }
-        val isPlayingState by isPlaying.collectAsState()
         val context = LocalContext.current
         val isNogoumStation = remember(player?.currentMediaItem?.mediaId, player?.currentMediaItem?.localConfiguration?.uri) {
             val current = player?.currentMediaItem
             current?.localConfiguration?.uri?.host.equals("live-audio.nogoumfm.net", ignoreCase = true) ||
                 current?.mediaMetadata?.title?.toString()?.contains("نجوم", ignoreCase = true) == true
-        }
-
-        val isAppForeground = rememberAppIsForeground()
-
-        // Volume UI is only visible while the app is foregrounded.
-        // Stop polling while the screen/app is in the background.
-        LaunchedEffect(isAppForeground) {
-            while (isAppForeground) {
-                currentVolumeState.intValue = getCurrentVolume()
-                delay(1000)
-            }
         }
 
         DisposableEffect(player) {
@@ -691,45 +682,43 @@ actual class PlayerController(private val context: Context) : PlayerRepository {
             onDispose { connectedPlayer?.removeListener(listener) }
         }
 
-        val animatedVolumePercent by animateFloatAsState(
-            targetValue = currentVolumeState.intValue / maxVolume.toFloat(),
-            animationSpec = tween(durationMillis = 300),
-            label = "volumeAnim"
-        )
+        val isBuffering = playbackState.intValue == Player.STATE_BUFFERING
+        if (!hasError.value && !isBuffering) return
 
-        Row(
+        val loadingText = stringResource(Res.string.station_loading)
+        val errorText = stringResource(Res.string.station_error)
+        Surface(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 8.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-
-            if (hasError.value) {
-                OfflineIndicator(4.dp)
-            } else if (playbackState.intValue == Player.STATE_BUFFERING) {
-                Text("CONNECTING", color = Color(0xFFE8CC8B), fontSize = 9.sp, fontWeight = FontWeight.Bold)
-            } else if (playbackState.intValue == Player.STATE_READY || isPlayingState) {
-                LiveIndicator(4.dp)
-            } else {
-                Text("READY", color = Color(0xFFE8CC8B), fontSize = 9.sp, fontWeight = FontWeight.Bold)
-            }
-
-            LinearProgressIndicator(
-                progress = { animatedVolumePercent },
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(horizontal = 10.dp)
-                    .height(8.dp)
-                    .clip(RoundedCornerShape(3.dp)),
-                color = Color(0xFFC5A059),
-                trackColor = Color(0xFF252B34),
+                .padding(horizontal = 8.dp, vertical = 4.dp)
+                .semantics {
+                    liveRegion = if (hasError.value) LiveRegionMode.Assertive else LiveRegionMode.Polite
+                    contentDescription = if (hasError.value) errorText else loadingText
+                },
+            shape = RoundedCornerShape(10.dp),
+            color = if (hasError.value) Color(0xFF3A1418) else Color(0xFF16263B),
+            border = androidx.compose.foundation.BorderStroke(
+                1.dp,
+                if (hasError.value) Color.Red.copy(alpha = .55f) else Color(0xFFC5A059).copy(alpha = .45f)
             )
-
-            when {
-                hasError.value -> Row(verticalAlignment = Alignment.CenterVertically) {
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                if (hasError.value) {
+                    Text(
+                        text = errorText,
+                        color = Color(0xFFFF8A8A),
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
                     TextButton(onClick = onRetryClick) {
-                        Text("تعذر التشغيل — تحديث رابط البث", color = Color.Red)
+                        Text(stringResource(Res.string.station_retry), color = Color(0xFFE8CC8B))
                     }
                     if (isNogoumStation && playbackError != null) {
                         TextButton(onClick = {
@@ -756,71 +745,20 @@ actual class PlayerController(private val context: Context) : PlayerRepository {
                             Text("نسخ تقرير الخطأ", color = Color(0xFFE8CC8B))
                         }
                     }
+                } else {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(18.dp),
+                        color = Color(0xFFC5A059)
+                    )
+                    Spacer(modifier = Modifier.width(10.dp))
+                    Text(
+                        text = loadingText,
+                        color = Color(0xFFE8CC8B),
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold
+                    )
                 }
-                playbackState.intValue == Player.STATE_BUFFERING -> CircularProgressIndicator(
-                    modifier = Modifier.size(16.dp)
-                )
-
-                playbackState.intValue == Player.STATE_READY || isPlayingState -> {
-                    // Live radio has no meaningful elapsed-time counter.
-                    Spacer(modifier = Modifier.width(65.dp))
-                }
-
-                else -> Text(stringResource(Res.string.now_playing))
             }
-        }
-    }
-
-    @Composable
-    fun LiveIndicator(extraSmall: Dp = 4.dp) {
-        var visible by remember { mutableStateOf(true) }
-        val isAppForeground = rememberAppIsForeground()
-
-        // Keep the LIVE blink animation stopped while the app is backgrounded.
-        LaunchedEffect(isAppForeground) {
-            while (isAppForeground) {
-                visible = !visible
-                delay(500)
-            }
-        }
-
-        val alpha by animateFloatAsState(
-            targetValue = if (visible) 1f else 0f,
-            animationSpec = tween(durationMillis = 300),
-            label = "liveIndicatorAlpha"
-        )
-
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                modifier = Modifier
-                    .size(10.dp)
-                    .clip(RoundedCornerShape(100))
-                    .alpha(alpha),
-                contentAlignment = Alignment.Center
-            ) {
-                Image(
-                    painter = painterResource(id = R.drawable.ic_circle),
-                    contentDescription = stringResource(Res.string.live_indicator),
-                    modifier = Modifier.size(10.dp),
-                    colorFilter = ColorFilter.tint(Color.Red)
-                )
-            }
-            Spacer(modifier = Modifier.width(extraSmall))
-            Text(text = "Live")
-        }
-    }
-
-    @Composable
-    fun OfflineIndicator(extraSmall: Dp = 4.dp) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                modifier = Modifier
-                    .size(10.dp)
-                    .clip(RoundedCornerShape(100))
-                    .background(Color.Gray)
-            )
-            Spacer(modifier = Modifier.width(extraSmall))
-            Text(text = "Offline", color = Color.Gray)
         }
     }
 
