@@ -71,9 +71,10 @@ jobs:
       - name: Calculate app version
         id: app_version
         run: |
-          VERSION_CODE=$(( ${{ github.run_number }} + 1 ))
+          SEQUENCE=$(( ${{ github.run_number }} + 1 ))
+          VERSION_CODE=$((100000 + SEQUENCE))
           echo "version_code=$VERSION_CODE" >> "$GITHUB_OUTPUT"
-          echo "version_name=1.$VERSION_CODE" >> "$GITHUB_OUTPUT"
+          echo "version_name=1.$SEQUENCE" >> "$GITHUB_OUTPUT"
 
       - name: Build versioned Android APK
         run: ./gradlew :composeApp:assembleRelease -PappVersionCode=${{ steps.app_version.outputs.version_code }} -PappVersionName=${{ steps.app_version.outputs.version_name }} --stacktrace
