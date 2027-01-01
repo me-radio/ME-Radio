@@ -51,6 +51,10 @@ class NewsMatchesViewModel(
     private var separatorBytes: ByteArray? = null
 
     init {
+        // Start dictionary compilation / TTS readiness as soon as the news
+        // screen exists, not when the bulletin starts. On weak TV hardware
+        // this is the long pole; the 8s theme alone may not cover it.
+        speechController.warmUp()
         speechController.onSpeechUnavailable = { message ->
             viewModelScope.launch {
                 newsError = message

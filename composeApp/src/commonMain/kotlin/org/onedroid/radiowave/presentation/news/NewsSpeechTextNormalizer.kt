@@ -779,12 +779,18 @@ internal object NewsSpeechTextNormalizer {
     private fun stripMarks(text: String): String =
         text.filterNot { it in '\u064B'..'\u065F' || it == '\u0670' || it == 'ـ' }
 
-    /** Compile the pronunciation rules before playback, off the UI thread. */
+    private val regexCache = mutableMapOf<String, Regex>()
+
+    private fun regexFor(pattern: String): Regex = synchronized(regexCache) {
+        regexCache.getOrPut(pattern) { Regex(pattern, RegexOption.IGNORE_CASE) }
+    }
+
+    /** Build the sorted rule list before playback, off the UI thread. */
     fun warmUp() {
         compiledEntries.size
     }
 
-    fun prepare(text: String): String {
+    fun prepare(text: String, shouldContinue: () -> Boolean = { true }): String {
         var result = text.replace("ـ", "")
         // Prefilter: an entry can only match if its undiacritized source is a
         // substring of the undiacritized text, so most of the ~960 regexes
@@ -797,9 +803,16 @@ internal object NewsSpeechTextNormalizer {
         // phrase (e.g. المسيرات re-matching الْمَسِيرَات from
         // المسيرات الاحتجاجية, or سيول re-matching سُيُول جَارِفَة).
         val parked = mutableListOf<String>()
-        for ((pattern, pronunciation, plainSource) in compiledEntries) {
+        for ((index, entry) in compiledEntries.withIndex()) {
+            // Cooperative deadline: on weak TV CPUs the full dictionary can
+            // take tens of seconds. Checking periodically lets the caller
+            // stop with the replacements applied so far instead of waiting
+            // for every entry (a coroutine timeout cannot interrupt this
+            // CPU-bound loop).
+            if (index % 32 == 0 && !shouldContinue()) break
+            val (pattern, pronunciation, plainSource) = entry
             if (plainSource !in plain) continue
-            val replaced = pattern.replace(result) {
+            val replaced = regexFor(pattern).replace(result) {
                 parked.add(pronunciation)
                 "\uE000${parked.lastIndex}\uE001"
             }
