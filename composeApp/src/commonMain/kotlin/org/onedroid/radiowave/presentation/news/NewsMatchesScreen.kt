@@ -86,6 +86,7 @@ fun NewsMatchesScreen(
             downloading = settingViewModel.isSpeechEngineDownloading,
             progress = settingViewModel.speechEngineProgress,
             error = settingViewModel.speechEngineError,
+            warning = settingViewModel.speechEngineWarning,
             selectedVoice = settingViewModel.newsSpeechVoice,
             onInstall = settingViewModel::installSpeechEngine,
             onDelete = settingViewModel::deleteSpeechEngine,
