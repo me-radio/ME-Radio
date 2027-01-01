@@ -223,6 +223,22 @@ private fun NewsFeed(viewModel: NewsMatchesViewModel, onOpen: (String) -> Unit) 
             modifier = Modifier.fillMaxSize(),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            if (viewModel.newsError != null) {
+                item {
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = CardDefaults.cardColors(containerColor = Color(0xFF5A2027)),
+                        shape = RoundedCornerShape(16.dp)
+                    ) {
+                        Text(
+                            viewModel.newsError!!,
+                            modifier = Modifier.padding(13.dp),
+                            color = Color.White,
+                            fontSize = 13.sp
+                        )
+                    }
+                }
+            }
             item {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
