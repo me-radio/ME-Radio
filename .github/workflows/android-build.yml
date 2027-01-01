@@ -38,7 +38,9 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      # Quality gates: a failing test or lint error must stop the build
+      - name: Make Gradle wrapper executable
+        run: chmod +x gradlew
+        # Quality gates: a failing test or lint error must stop the build
       # before anything is published to users.
       - name: Run unit tests
         run: ./gradlew :composeApp:testDebugUnitTest --stacktrace
@@ -64,9 +66,6 @@ jobs:
           fi
           echo "Restored the existing ME-Radio Android signing key."
           keytool -list -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey
-
-      - name: Make Gradle wrapper executable
-        run: chmod +x gradlew
 
       - name: Calculate app version
         id: app_version
