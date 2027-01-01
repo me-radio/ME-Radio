@@ -149,7 +149,7 @@ class RemoteRadioDataSourceImpl(
                 }
                 val liveUrl = liveStation?.url
                     ?.trim()
-                    ?.takeIf { it.startsWith("https://") && it.contains(".m3u8", ignoreCase = true) }
+                    ?.takeIf { isValidLiveStreamUrl(it) }
 
                 station.copy(
                     stream = liveUrl ?: station.stream,
@@ -158,13 +158,6 @@ class RemoteRadioDataSourceImpl(
             }
         )
     }
-
-    private fun normalizeStationName(value: String): String =
-        value.trim()
-            .replace("ـ", "")
-            .replace(Regex("[\\u064B-\\u065F\\u0670]"), "")
-            .replace(Regex("\\s+"), "")
-            .lowercase()
 
     private suspend fun <T> fetchFromMirrors(
         attempt: suspend (String) -> Result<T, DataError.Remote>
@@ -186,4 +179,27 @@ class RemoteRadioDataSourceImpl(
         const val MASPERO_STREAMS_URL =
             "https://raw.githubusercontent.com/me-radio/maspero-stream-finder/main/maspero-streams.json"
     }
+}
+
+/**
+ * Normalizes a station name for matching catalog entries against the live
+ * Maspero feed: strips tatweel and Arabic diacritics, removes all
+ * whitespace, and lowercases. Extracted for unit testing; behavior is
+ * unchanged from the previous private implementation.
+ */
+internal fun normalizeStationName(value: String): String =
+    value.trim()
+        .replace("ـ", "")
+        .replace(Regex("[\\u064B-\\u065F\\u0670]"), "")
+        .replace(Regex("\\s+"), "")
+        .lowercase()
+
+/**
+ * A live stream URL from the Maspero feed is accepted only when it is an
+ * HTTPS HLS playlist. Extracted for unit testing; behavior is unchanged
+ * from the previous inline check in fetchMEStations.
+ */
+internal fun isValidLiveStreamUrl(url: String?): Boolean {
+    val trimmed = url?.trim().orEmpty()
+    return trimmed.startsWith("https://") && trimmed.contains(".m3u8", ignoreCase = true)
 }
