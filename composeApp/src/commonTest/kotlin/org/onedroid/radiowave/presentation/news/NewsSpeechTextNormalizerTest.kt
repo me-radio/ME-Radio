@@ -124,7 +124,7 @@ class NewsSpeechTextNormalizerTest {
     @Test
     fun `scores in match context`() {
         assertEquals(
-            "فاز الأهلي ثلاثة مقابل واحد",
+            "فاز الْأَهْلِي ثلاثة مقابل واحد",
             prepare("فاز الأهلي 3-1")
         )
         assertEquals(
