@@ -27,7 +27,7 @@ kotlin {
     room { schemaDirectory("$projectDir/schemas") }
     sourceSets {
         androidMain.dependencies {
-            implementation(compose.preview)
+            implementation(libs.jetbrains.compose.ui.tooling.preview)
             implementation(libs.androidx.activity.compose)
             implementation(libs.koin.android)
             implementation(libs.koin.androidx.compose)
@@ -37,12 +37,12 @@ kotlin {
             implementation(libs.core.splashscreen)
         }
         commonMain.dependencies {
-            implementation(compose.runtime)
-            implementation(compose.foundation)
-            implementation(compose.material3)
-            implementation(compose.ui)
-            implementation(compose.components.resources)
-            implementation(compose.components.uiToolingPreview)
+            implementation(libs.jetbrains.compose.runtime)
+            implementation(libs.jetbrains.compose.foundation)
+            implementation(libs.jetbrains.compose.material3)
+            implementation(libs.jetbrains.compose.ui)
+            implementation(libs.jetbrains.compose.components.resources)
+            implementation(libs.jetbrains.compose.components.ui.tooling.preview)
             implementation(libs.androidx.lifecycle.viewmodel)
             implementation(libs.androidx.lifecycle.runtime.compose)
             implementation(libs.navigation.compose)
@@ -64,7 +64,6 @@ kotlin {
         androidUnitTest.dependencies {
             implementation(libs.kotlin.test.junit)
         }
-        dependencies { ksp(libs.androidx.room.compiler) }
     }
 }
 
@@ -106,8 +105,9 @@ android {
 }
 
 dependencies {
+    add("kspAndroid", libs.androidx.room.compiler)
     coreLibraryDesugaring(libs.desugar.jdk.libs)
-    debugImplementation(compose.uiTooling)
+    debugImplementation(libs.jetbrains.compose.ui.tooling)
 }
 // Pin the generated resources package: it used to be derived from the old
 // template root project name (RadioWave), and renaming the project must not
