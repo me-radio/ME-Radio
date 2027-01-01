@@ -1,6 +1,9 @@
 package org.onedroid.radiowave.app.speech
 
+import android.app.ActivityManager
+import android.app.UiModeManager
 import android.content.Context
+import android.content.res.Configuration
 import android.os.Build
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
@@ -21,6 +24,114 @@ actual class SpeechEngineManager actual constructor(context: Any) {
     private val downloadFile = File(appContext.cacheDir, "me-radio-speech-engine.zip")
     private val stagingDirectory = File(appContext.filesDir, "speech-engine-installing")
     private var sharedRuntimeBridge: OrtRuntimeBridge? = null
+
+    // Native-crash guard. A breadcrumb is committed synchronously before
+    // any DexClassLoader/native ONNX work (install test synthesis, model
+    // load, bulletin synthesis) and removed when that work finishes. If
+    // the process dies in native code (SIGSEGV/SIGILL/OOM on weak TV
+    // hardware), the breadcrumb survives; the next launch detects it in
+    // init, disables the optional engine, and speech falls back to the
+    // system TTS instead of crashing again.
+    private val guardPrefs =
+        appContext.getSharedPreferences("speech-engine-guard", Context.MODE_PRIVATE)
+    private var nativeUseDepth = 0
+
+    init {
+        if (guardPrefs.getBoolean(KEY_NATIVE_BREADCRUMB, false)) {
+            guardPrefs.edit()
+                .putBoolean(KEY_DISABLED_AFTER_CRASH, true)
+                .putBoolean(KEY_CRASH_NOTICE_PENDING, true)
+                .remove(KEY_NATIVE_BREADCRUMB)
+                .remove(KEY_NATIVE_STAGE)
+                .commit()
+        }
+    }
+
+    actual fun isEnabled(): Boolean =
+        isInstalled() && !guardPrefs.getBoolean(KEY_DISABLED_AFTER_CRASH, false)
+
+    actual fun disabledAfterCrashMessage(): String? =
+        if (guardPrefs.getBoolean(KEY_DISABLED_AFTER_CRASH, false)) CRASH_DISABLED_MESSAGE else null
+
+    actual fun consumeCrashNotice(): String? {
+        if (!guardPrefs.getBoolean(KEY_CRASH_NOTICE_PENDING, false)) return null
+        guardPrefs.edit().remove(KEY_CRASH_NOTICE_PENDING).commit()
+        return CRASH_DISABLED_MESSAGE
+    }
+
+    actual fun preflightWarning(): String? {
+        val uiMode = appContext.getSystemService(Context.UI_MODE_SERVICE) as? UiModeManager
+        val isTv = uiMode?.currentModeType == Configuration.UI_MODE_TYPE_TELEVISION ||
+            appContext.packageManager.hasSystemFeature("android.software.leanback")
+        val activityManager =
+            appContext.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
+        val totalMem = ActivityManager.MemoryInfo().also { info ->
+            activityManager?.getMemoryInfo(info)
+        }.totalMem
+        val lowMemory = activityManager?.isLowRamDevice == true ||
+            (totalMem in 1 until LOW_MEMORY_TOTAL_BYTES)
+        return if (isTv || lowMemory) {
+            "تنبيه: محرك الصوت الإضافي ثقيل وقد لا يعمل على أجهزة التلفزيون " +
+                "أو الأجهزة ضعيفة الذاكرة. إذا توقف التطبيق أثناء تثبيته أو " +
+                "استخدامه، سيتم تعطيله تلقائيًا والرجوع لصوت النظام."
+        } else {
+            null
+        }
+    }
+
+    /**
+     * Marks the start of native engine work. Returns false when the
+     * engine is crash-disabled and the caller must use system TTS.
+     * [allowDisabled] is only for the explicit install/retry validation.
+     */
+    @Synchronized
+    internal fun beginNativeUse(stage: String, allowDisabled: Boolean = false): Boolean {
+        if (!allowDisabled && guardPrefs.getBoolean(KEY_DISABLED_AFTER_CRASH, false)) {
+            return false
+        }
+        nativeUseDepth += 1
+        // commit(), not apply(): the breadcrumb must be on disk before
+        // native code runs, or a native crash would lose it.
+        guardPrefs.edit()
+            .putBoolean(KEY_NATIVE_BREADCRUMB, true)
+            .putString(KEY_NATIVE_STAGE, stage)
+            .commit()
+        return true
+    }
+
+    @Synchronized
+    internal fun endNativeUse() {
+        nativeUseDepth = (nativeUseDepth - 1).coerceAtLeast(0)
+        if (nativeUseDepth == 0) {
+            guardPrefs.edit()
+                .remove(KEY_NATIVE_BREADCRUMB)
+                .remove(KEY_NATIVE_STAGE)
+                .commit()
+        }
+    }
+
+    /** Disables the engine after a caught native failure (no process death). */
+    @Synchronized
+    internal fun disableAfterFailure() {
+        nativeUseDepth = 0
+        guardPrefs.edit()
+            .putBoolean(KEY_DISABLED_AFTER_CRASH, true)
+            .putBoolean(KEY_CRASH_NOTICE_PENDING, true)
+            .remove(KEY_NATIVE_BREADCRUMB)
+            .remove(KEY_NATIVE_STAGE)
+            .commit()
+        // Do not call into native code to close sessions after a native
+        // failure; just drop the bridge so it is never used again.
+        sharedRuntimeBridge = null
+    }
+
+    @Synchronized
+    private fun clearCrashDisabled() {
+        guardPrefs.edit()
+            .remove(KEY_DISABLED_AFTER_CRASH)
+            .remove(KEY_CRASH_NOTICE_PENDING)
+            .commit()
+    }
 
     actual fun isInstalled(): Boolean {
         val runtime = runtimeDirectory() ?: return false
@@ -58,10 +169,14 @@ actual class SpeechEngineManager actual constructor(context: Any) {
     }
 
     actual suspend fun install(onProgress: (Float) -> Unit) = withContext(Dispatchers.IO) {
-        if (isInstalled()) {
+        if (isEnabled()) {
             onProgress(1f)
             return@withContext
         }
+        // Installed but crash-disabled: an explicit install tap is a
+        // manual retry. It re-downloads and re-validates under the
+        // breadcrumb; the disabled flag clears only after the test
+        // synthesis succeeds.
 
         downloadFile.parentFile?.mkdirs()
         stagingDirectory.deleteRecursively()
@@ -78,6 +193,7 @@ actual class SpeechEngineManager actual constructor(context: Any) {
                 throw IllegalStateException("تعذر تثبيت ملفات محرك الصوت")
             }
             validateInstalledEngine()
+            clearCrashDisabled()
             onProgress(1f)
         } catch (error: Throwable) {
             stagingDirectory.deleteRecursively()
@@ -141,6 +257,9 @@ actual class SpeechEngineManager actual constructor(context: Any) {
     }
 
     private suspend fun validateInstalledEngine() = withContext(Dispatchers.Default) {
+        // Breadcrumb covers the install-time test synthesis too: this is
+        // where the Xiaomi Box died during engine installation.
+        beginNativeUse("install-test-synthesis", allowDisabled = true)
         val bridge = runtimeBridge()
         try {
             bridge.initialize()
@@ -154,8 +273,12 @@ actual class SpeechEngineManager actual constructor(context: Any) {
             ) {
                 throw IllegalStateException("لم ينتج محرك الصوت عينة صوتية سليمة")
             }
-        } finally {
             bridge.close()
+        } catch (error: Throwable) {
+            disableAfterFailure()
+            throw error
+        } finally {
+            endNativeUse()
         }
     }
 
@@ -245,6 +368,15 @@ actual class SpeechEngineManager actual constructor(context: Any) {
     }
 
     actual fun delete() {
+        synchronized(this) {
+            nativeUseDepth = 0
+            guardPrefs.edit()
+                .remove(KEY_DISABLED_AFTER_CRASH)
+                .remove(KEY_CRASH_NOTICE_PENDING)
+                .remove(KEY_NATIVE_BREADCRUMB)
+                .remove(KEY_NATIVE_STAGE)
+                .commit()
+        }
         releaseRuntimeSessions()
         engineDirectory.deleteRecursively()
         stagingDirectory.deleteRecursively()
@@ -276,5 +408,14 @@ actual class SpeechEngineManager actual constructor(context: Any) {
         private const val MINIMUM_PACKAGE_BYTES = 90_000_000L
         private const val MAXIMUM_EXPANDED_BYTES = 450_000_000L
         private val HASH_LINE = Regex("^([0-9a-fA-F]{64})\\s+(.+)$")
+        private const val KEY_NATIVE_BREADCRUMB = "native_breadcrumb"
+        private const val KEY_NATIVE_STAGE = "native_stage"
+        private const val KEY_DISABLED_AFTER_CRASH = "disabled_after_crash"
+        private const val KEY_CRASH_NOTICE_PENDING = "crash_notice_pending"
+        private const val LOW_MEMORY_TOTAL_BYTES = 2_684_354_560L // 2.5 GiB
+        private const val CRASH_DISABLED_MESSAGE =
+            "توقف التطبيق أثناء استخدام محرك الصوت الإضافي، فتم تعطيله " +
+                "على هذا الجهاز والرجوع لصوت النظام لقراءة الأخبار. " +
+                "يمكنك إعادة محاولة تثبيته من إعدادات محرك النطق."
     }
 }

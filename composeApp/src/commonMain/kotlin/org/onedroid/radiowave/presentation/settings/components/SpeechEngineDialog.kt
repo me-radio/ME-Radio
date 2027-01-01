@@ -22,6 +22,7 @@ fun SpeechEngineDialog(
     downloading: Boolean,
     progress: Float,
     error: String?,
+    warning: String? = null,
     selectedVoice: String,
     onInstall: () -> Unit,
     onDelete: () -> Unit,
@@ -65,6 +66,10 @@ fun SpeechEngineDialog(
                         selected = selectedVoice == "nm2",
                         onClick = { onVoiceChange("nm2") }
                     )
+                }
+
+                if (!installed && !downloading && !warning.isNullOrBlank()) {
+                    Text(warning, color = MaterialTheme.colorScheme.error)
                 }
 
                 if (!error.isNullOrBlank()) {

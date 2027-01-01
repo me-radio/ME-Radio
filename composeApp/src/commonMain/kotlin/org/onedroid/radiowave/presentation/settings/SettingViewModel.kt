@@ -16,14 +16,17 @@ class SettingViewModel(
 
     var isSpeechEngineDialog by mutableStateOf(false)
         private set
-    var speechEngineInstalled by mutableStateOf(speechEngineManager.isInstalled())
+    // Enabled, not merely present on disk: a crash-disabled engine shows
+    // as not installed so the user can explicitly retry or delete it.
+    var speechEngineInstalled by mutableStateOf(speechEngineManager.isEnabled())
         private set
     var isSpeechEngineDownloading by mutableStateOf(false)
         private set
     var speechEngineProgress by mutableStateOf(0f)
         private set
-    var speechEngineError by mutableStateOf<String?>(null)
+    var speechEngineError by mutableStateOf(speechEngineManager.disabledAfterCrashMessage())
         private set
+    val speechEngineWarning: String? = speechEngineManager.preflightWarning()
     var newsSpeechVoice by mutableStateOf("nf2")
         private set
 
@@ -42,7 +45,12 @@ class SettingViewModel(
 
     fun speechEngineDialogToggle() {
         isSpeechEngineDialog = !isSpeechEngineDialog
-        speechEngineError = null
+        speechEngineInstalled = speechEngineManager.isEnabled()
+        speechEngineError = if (isSpeechEngineDialog) {
+            speechEngineManager.disabledAfterCrashMessage()
+        } else {
+            null
+        }
     }
 
     fun installSpeechEngine() {
@@ -55,8 +63,11 @@ class SettingViewModel(
                 speechEngineManager.install { progress ->
                     speechEngineProgress = progress.coerceIn(0f, 1f)
                 }
-                speechEngineInstalled = speechEngineManager.isInstalled()
-                if (!speechEngineInstalled) speechEngineError = "لم يكتمل تثبيت محرك الصوت"
+                speechEngineInstalled = speechEngineManager.isEnabled()
+                if (!speechEngineInstalled) {
+                    speechEngineError = speechEngineManager.disabledAfterCrashMessage()
+                        ?: "لم يكتمل تثبيت محرك الصوت"
+                }
             } catch (error: Throwable) {
                 speechEngineError = error.message ?: "تعذر تنزيل محرك الصوت"
             } finally {
