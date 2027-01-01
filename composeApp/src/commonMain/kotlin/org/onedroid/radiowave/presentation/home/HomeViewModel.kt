@@ -173,7 +173,7 @@ class HomeViewModel(
         isTuning = true
         playerMessage = "جارٍ تحديث رابط البث المباشر…"
         tuneJob = viewModelScope.launch {
-            radioRepository.getMEStations()
+            radioRepository.getMEStations(forceRefresh = forceRefresh)
                 .onSuccess { stations ->
                     // Maspero IDs differ from the app catalog; match by Maspero name.
                     val expectedName = station.masperoName?.let(::normalizeStationName)
@@ -304,7 +304,7 @@ class HomeViewModel(
         if (isLoading || (catalogLoaded && !forceRefresh)) return
         viewModelScope.launch {
             isLoading = true
-            radioRepository.getMEStations()
+            radioRepository.getMEStations(forceRefresh = forceRefresh)
                 .onSuccess { stations ->
                     // Wait for the saved-radio snapshot before merging. This avoids
                     // losing a previously working URL when the catalog or Maspero

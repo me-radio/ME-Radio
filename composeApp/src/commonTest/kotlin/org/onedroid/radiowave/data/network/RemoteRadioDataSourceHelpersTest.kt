@@ -71,3 +71,36 @@ class IsValidLiveStreamUrlTest {
         assertFalse(isValidLiveStreamUrl("not a url"))
     }
 }
+
+class IsCatalogCacheFreshTest {
+
+    private val ttlMs = 6L * 60 * 60 * 1000
+    private val nowMs = 1_000_000_000L
+
+    @Test
+    fun `fresh within ttl`() {
+        assertTrue(isCatalogCacheFresh(nowMs - 60_000, nowMs, ttlMs, forceRefresh = false))
+        assertTrue(isCatalogCacheFresh(nowMs - ttlMs + 1, nowMs, ttlMs, forceRefresh = false))
+    }
+
+    @Test
+    fun `stale at and after ttl`() {
+        assertFalse(isCatalogCacheFresh(nowMs - ttlMs, nowMs, ttlMs, forceRefresh = false))
+        assertFalse(isCatalogCacheFresh(nowMs - ttlMs - 1, nowMs, ttlMs, forceRefresh = false))
+    }
+
+    @Test
+    fun `force refresh always bypasses cache`() {
+        assertFalse(isCatalogCacheFresh(nowMs, nowMs, ttlMs, forceRefresh = true))
+    }
+
+    @Test
+    fun `unknown fetch time is stale`() {
+        assertFalse(isCatalogCacheFresh(0L, nowMs, ttlMs, forceRefresh = false))
+    }
+
+    @Test
+    fun `clock moving backwards is stale`() {
+        assertFalse(isCatalogCacheFresh(nowMs + 60_000, nowMs, ttlMs, forceRefresh = false))
+    }
+}

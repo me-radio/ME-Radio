@@ -36,8 +36,8 @@ class RadioRepositoryImpl(
         }
     }
 
-    override suspend fun getMEStations(): Result<List<Radio>, DataError.Remote> {
-        return remoteRadioDataSource.fetchMEStations().map { stations ->
+    override suspend fun getMEStations(forceRefresh: Boolean): Result<List<Radio>, DataError.Remote> {
+        return remoteRadioDataSource.fetchMEStations(forceRefresh).map { stations ->
             stations.map { it.toRadio() }
         }
     }

@@ -4,6 +4,8 @@ import io.ktor.client.HttpClient
 import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.parameter
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.serialization.json.Json
 import kotlinx.datetime.Clock
 import org.jetbrains.compose.resources.ExperimentalResourceApi
@@ -66,19 +68,67 @@ class RemoteRadioDataSourceImpl(
     }
 
     @OptIn(ExperimentalResourceApi::class)
-    override suspend fun fetchMEStations(): Result<List<MEStationDto>, DataError.Remote> {
-        // GitHub is the source of truth. Add a cache-busting query and
-        // no-cache headers so edits to stations.json are visible immediately.
-        val remoteCatalog = safeCall<String> {
-            httpClient.get(ME_RADIO_CATALOG_URL) {
-                parameter("_refresh", Clock.System.now().toEpochMilliseconds())
-                header("Accept", "application/json, text/plain, */*")
-                header("Cache-Control", "no-cache, no-store")
-                header("Pragma", "no-cache")
+    override suspend fun fetchMEStations(
+        forceRefresh: Boolean
+    ): Result<List<MEStationDto>, DataError.Remote> = coroutineScope {
+        val json = Json { ignoreUnknownKeys = true }
+        val nowMs = Clock.System.now().toEpochMilliseconds()
+
+        // The GitHub catalog changes rarely, so reuse the on-device copy for
+        // up to CATALOG_TTL_MS instead of downloading it on every launch.
+        // forceRefresh (manual refresh / playback retry) always goes remote.
+        val cachedText = appPreferences.getCachedStationCatalog()
+        val cachedStations = cachedText?.let { text ->
+            try {
+                json.decodeFromString<List<MEStationDto>>(text)
+            } catch (_: Exception) {
+                null
+            }
+        }
+        val cacheIsFresh = cachedStations != null && isCatalogCacheFresh(
+            fetchedAtMs = appPreferences.getCachedStationCatalogFetchedAt(),
+            nowMs = nowMs,
+            ttlMs = CATALOG_TTL_MS,
+            forceRefresh = forceRefresh,
+        )
+
+        // Catalog and Maspero are independent: fetch them in parallel.
+        // Maspero URLs are signed and may expire, so that feed is always
+        // fetched fresh with cache-busting, exactly as before.
+        val catalogDeferred = async {
+            if (cacheIsFresh) {
+                null
+            } else {
+                safeCall<String> {
+                    httpClient.get(ME_RADIO_CATALOG_URL) {
+                        if (forceRefresh) {
+                            // Bypass HTTP caches so a manual refresh sees
+                            // stations.json edits immediately.
+                            parameter("_refresh", nowMs)
+                            header("Cache-Control", "no-cache, no-store")
+                            header("Pragma", "no-cache")
+                        }
+                        header("Accept", "application/json, text/plain, */*")
+                    }
+                }
+            }
+        }
+        val masperoDeferred = async {
+            safeCall<String> {
+                httpClient.get(MASPERO_STREAMS_URL) {
+                    // Maspero publishes short-lived signed CDN URLs. A unique
+                    // query parameter and no-cache headers force a fresh
+                    // snapshot on launch.
+                    parameter("_refresh", nowMs)
+                    header("User-Agent", "ME-Radio/1.0 Android Radio Player")
+                    header("Accept", "application/json, text/plain, */*")
+                    header("Cache-Control", "no-cache, no-store")
+                    header("Pragma", "no-cache")
+                }
             }
         }
 
-        val json = Json { ignoreUnknownKeys = true }
+        val remoteCatalog = catalogDeferred.await()
         val remoteText = (remoteCatalog as? Result.Success)?.data
         val remoteStations = remoteText?.let { text ->
             try {
@@ -88,48 +138,31 @@ class RemoteRadioDataSourceImpl(
             }
         }
 
-        // Save only a successfully decoded remote catalog. If GitHub is
-        // unavailable or returns invalid JSON, use the last valid local copy.
+        // Save only a successfully decoded remote catalog, with its fetch
+        // time for the TTL check. If GitHub is unavailable or returns
+        // invalid JSON, use the last valid local copy.
         if (remoteStations != null && remoteText != null) {
-            appPreferences.saveCachedStationCatalog(remoteText)
+            appPreferences.saveCachedStationCatalog(remoteText, nowMs)
         }
 
         val catalog = remoteStations
-            ?: appPreferences.getCachedStationCatalog()?.let { cached ->
-                try {
-                    json.decodeFromString<List<MEStationDto>>(cached)
-                } catch (_: Exception) {
-                    null
-                }
-            }
+            ?: cachedStations
             ?: try {
                 json.decodeFromString<List<MEStationDto>>(
                     Res.readBytes("files/stations.json").decodeToString()
                 )
             } catch (_: Exception) {
-                return when (remoteCatalog) {
+                return@coroutineScope when (remoteCatalog) {
                     is Result.Error -> remoteCatalog
-                    is Result.Success -> Result.Error(DataError.Remote.UNKNOWN)
+                    else -> Result.Error(DataError.Remote.UNKNOWN)
                 }
             }
 
-        // Maspero URLs are signed and may expire. Refresh them when online;
-        // when offline, retain any stream URL already present in the catalog.
-        // GitHub raw may serve JSON files as text/plain. Read the response as
-        // text first, then decode explicitly so Ktor content-type negotiation
-        // cannot reject the Maspero feed.
-        val masperoTextResult = safeCall<String> {
-            httpClient.get(MASPERO_STREAMS_URL) {
-                // Maspero publishes short-lived signed CDN URLs. A unique query
-                // parameter and no-cache headers force a fresh snapshot on launch.
-                parameter("_refresh", Clock.System.now().toEpochMilliseconds())
-                header("User-Agent", "ME-Radio/1.0 Android Radio Player")
-                header("Accept", "application/json, text/plain, */*")
-                header("Cache-Control", "no-cache, no-store")
-                header("Pragma", "no-cache")
-            }
-        }
-        val liveStreams = when (masperoTextResult) {
+        // GitHub raw may serve JSON files as text/plain. Read the response
+        // as text first, then decode explicitly so Ktor content-type
+        // negotiation cannot reject the Maspero feed. When offline, retain
+        // any stream URL already present in the catalog.
+        val liveStreams = when (val masperoTextResult = masperoDeferred.await()) {
             is Result.Success -> try {
                 Json { ignoreUnknownKeys = true }
                     .decodeFromString<List<MasperoStreamDto>>(masperoTextResult.data)
@@ -139,7 +172,7 @@ class RemoteRadioDataSourceImpl(
             is Result.Error -> emptyList()
         }
 
-        return Result.Success(
+        Result.Success(
             catalog.map { station ->
                 val expectedName = station.masperoName?.trim()
                 val liveStation = expectedName?.let { name ->
@@ -176,6 +209,9 @@ class RemoteRadioDataSourceImpl(
     private companion object {
         const val ME_RADIO_CATALOG_URL =
             "https://raw.githubusercontent.com/me-radio/ME-Radio/main/composeApp/src/commonMain/composeResources/files/stations.json"
+        // How long a downloaded station catalog is reused before the next
+        // launch downloads it again. Manual refresh bypasses this.
+        const val CATALOG_TTL_MS = 6L * 60 * 60 * 1000
         const val MASPERO_STREAMS_URL =
             "https://raw.githubusercontent.com/me-radio/maspero-stream-finder/main/maspero-streams.json"
     }
@@ -202,4 +238,21 @@ internal fun normalizeStationName(value: String): String =
 internal fun isValidLiveStreamUrl(url: String?): Boolean {
     val trimmed = url?.trim().orEmpty()
     return trimmed.startsWith("https://") && trimmed.contains(".m3u8", ignoreCase = true)
+}
+
+/**
+ * Decides whether the on-device station catalog is fresh enough to skip the
+ * network. A missing/unknown fetch time (0) or a clock that moved backwards
+ * counts as stale, and forceRefresh always bypasses the cache. Extracted
+ * for unit testing.
+ */
+internal fun isCatalogCacheFresh(
+    fetchedAtMs: Long,
+    nowMs: Long,
+    ttlMs: Long,
+    forceRefresh: Boolean,
+): Boolean {
+    if (forceRefresh || fetchedAtMs <= 0L) return false
+    val ageMs = nowMs - fetchedAtMs
+    return ageMs in 0 until ttlMs
 }
