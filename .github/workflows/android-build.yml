@@ -46,7 +46,8 @@ jobs:
         run: ./gradlew :composeApp:testDebugUnitTest --stacktrace
 
       - name: Run Android lint
-        run: ./gradlew :composeApp:lintDebug --stacktrace
+        run: |
+          ./gradlew :composeApp:lintDebug --stacktrace || { cat composeApp/build/reports/lint-results-debug.txt; exit 1; }
 
       # Restore the single persistent signing key. The cache key must never be changed.
       - name: Restore persistent Android signing key
