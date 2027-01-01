@@ -6,17 +6,21 @@ on:
     paths-ignore:
       - 'composeApp/src/commonMain/composeResources/files/stations.json'
   workflow_dispatch:
+  pull_request:
+    branches: [ main ]
+    paths-ignore:
+      - 'composeApp/src/commonMain/composeResources/files/stations.json'
 
 permissions:
   contents: write
 
 concurrency:
-  group: android-build-main
+  group: android-build-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
-  android-debug:
-    name: Build and publish Android APK
+  android-release:
+    name: Build Android release APK (publish on main only)
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -34,34 +38,23 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      # Restore a single persistent debug signing key. The cache key must never be changed.
-      - name: Restore persistent Android debug signing key
+      # Restore the single persistent signing key. The cache key must never be changed.
+      - name: Restore persistent Android signing key
         id: android_signing_cache
         uses: actions/cache/restore@v4
         with:
           path: ~/.android/debug.keystore
           key: me-radio-android-debug-keystore-v2
 
-      # Create the key BEFORE Gradle builds the APK, so the exact same key is saved afterwards.
-      - name: Ensure persistent Android debug signing key exists
+      # Never generate a new key: a different key would make Android refuse
+      # to install updates over current installs. Fail instead of publishing.
+      - name: Require persistent Android signing key
         run: |
-          mkdir -p "$HOME/.android"
-          if [ ! -f "$HOME/.android/debug.keystore" ]; then
-            echo "No cached signing key found. Creating the permanent ME-Radio Android signing key."
-            keytool -genkeypair -v \
-              -keystore "$HOME/.android/debug.keystore" \
-              -storepass android \
-              -alias androiddebugkey \
-              -keypass android \
-              -keyalg RSA \
-              -keysize 2048 \
-              -validity 10000 \
-              -dname "CN=Android Debug,O=ME-Radio,C=US" \
-              -noprompt
-          else
-            echo "Restored the existing ME-Radio Android signing key."
+          if [ ! -s "$HOME/.android/debug.keystore" ]; then
+            echo "::error::Persistent ME-Radio signing key was not restored from cache. Refusing to generate a new key or publish an incompatible update."
+            exit 1
           fi
-          test -s "$HOME/.android/debug.keystore"
+          echo "Restored the existing ME-Radio Android signing key."
           keytool -list -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey
 
       - name: Make Gradle wrapper executable
@@ -75,42 +68,39 @@ jobs:
           echo "version_name=1.$VERSION_CODE" >> "$GITHUB_OUTPUT"
 
       - name: Build versioned Android APK
-        run: ./gradlew :composeApp:assembleDebug -PappVersionCode=${{ steps.app_version.outputs.version_code }} -PappVersionName=${{ steps.app_version.outputs.version_name }} --stacktrace
+        run: ./gradlew :composeApp:assembleRelease -PappVersionCode=${{ steps.app_version.outputs.version_code }} -PappVersionName=${{ steps.app_version.outputs.version_name }} --stacktrace
 
-      # Save the key explicitly AFTER it has been created and used by the build.
-      - name: Save persistent Android debug signing key
-        if: steps.android_signing_cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v4
-        with:
-          path: ~/.android/debug.keystore
-          key: me-radio-android-debug-keystore-v2
-
-      - name: Verify APK signing certificate matches persistent key
+      - name: Verify APK signing certificate matches pinned current key
         shell: bash
         run: |
           set -euo pipefail
           APKSIGNER="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -n 1)/apksigner"
-          EXPECTED="$(keytool -list -v -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey | sed -nE 's/.*SHA256:[[:space:]]*//Ip' | head -n 1 | tr -d ':[:space:]' | grep -Eio '[0-9a-f]{64}' | head -n 1 | tr '[:upper:]' '[:lower:]')"
-          ACTUAL="$("$APKSIGNER" verify --print-certs composeApp/build/outputs/apk/debug/composeApp-debug.apk | grep -i 'certificate SHA-256 digest' | grep -Eio '[0-9a-f]{64}' | head -n 1 | tr '[:upper:]' '[:lower:]')"
-          echo "Persistent keystore SHA-256: $EXPECTED"
-          echo "APK signer SHA-256:          $ACTUAL"
-          test -n "$EXPECTED" && test "$EXPECTED" = "$ACTUAL" || {
-            echo "::error::APK is not signed with the persistent keystore."
+          # Pinned fingerprint of the certificate signing the currently
+          # published app. Any mismatch must fail before publishing.
+          PINNED="4fb33f3259a12d702f3c12356849e949a14893b53c37a000cbe188dfd0dc1a13"
+          KEYSTORE_FP="$(keytool -list -v -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey | sed -nE 's/.*SHA256:[[:space:]]*//Ip' | head -n 1 | tr -d ':[:space:]' | grep -Eio '[0-9a-f]{64}' | head -n 1 | tr '[:upper:]' '[:lower:]')"
+          APK_FP="$("$APKSIGNER" verify --print-certs composeApp/build/outputs/apk/release/composeApp-release.apk | grep -i 'certificate SHA-256 digest' | grep -Eio '[0-9a-f]{64}' | head -n 1 | tr '[:upper:]' '[:lower:]')"
+          echo "Pinned current certificate SHA-256: $PINNED"
+          echo "Restored keystore SHA-256:          $KEYSTORE_FP"
+          echo "APK signer SHA-256:                 $APK_FP"
+          if [ "$KEYSTORE_FP" != "$PINNED" ] || [ "$APK_FP" != "$PINNED" ]; then
+            echo "::error::Signing certificate does not match the currently published app. Refusing to publish an update Android would reject."
             exit 1
-          }
+          fi
 
       - name: Prepare stable APK asset name
-        run: cp composeApp/build/outputs/apk/debug/composeApp-debug.apk ME-Radio.apk
+        run: cp composeApp/build/outputs/apk/release/composeApp-release.apk ME-Radio.apk
 
-      - name: Upload debug APK artifact
+      - name: Upload release APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: ME-Radio-debug-apk
+          name: ME-Radio-release-apk
           path: ME-Radio.apk
           if-no-files-found: error
           retention-days: 14
 
       - name: Publish latest Android release
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ steps.app_version.outputs.version_code }}
