@@ -792,13 +792,24 @@ internal object NewsSpeechTextNormalizer {
         // refreshed after every actual replacement, which preserves the
         // exact sequential replacement semantics.
         var plain = stripMarks(result).lowercase()
+        // Replacements are parked behind private-use placeholders so a
+        // shorter entry cannot re-match the diacritized output of a longer
+        // phrase (e.g. المسيرات re-matching الْمَسِيرَات from
+        // المسيرات الاحتجاجية, or سيول re-matching سُيُول جَارِفَة).
+        val parked = mutableListOf<String>()
         for ((pattern, pronunciation, plainSource) in compiledEntries) {
             if (plainSource !in plain) continue
-            val replaced = pattern.replace(result, pronunciation)
+            val replaced = pattern.replace(result) {
+                parked.add(pronunciation)
+                "\uE000${parked.lastIndex}\uE001"
+            }
             if (replaced != result) {
                 result = replaced
                 plain = stripMarks(result).lowercase()
             }
+        }
+        parked.forEachIndexed { index, pronunciation ->
+            result = result.replace("\uE000$index\uE001", pronunciation)
         }
         // Numbers last: dictionary phrases containing digits (كوفيد-19,
         // رؤية مصر 2030) are already consumed, and dictionary output has
