@@ -12,6 +12,7 @@ import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.datasource.DataSpec
@@ -22,6 +23,7 @@ import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.session.MediaLibraryService
 import androidx.media3.session.LibraryResult
 import androidx.media3.session.MediaSession
+import androidx.media3.session.SessionError
 import com.google.common.collect.ImmutableList
 import com.google.common.util.concurrent.Futures
 import kotlinx.coroutines.CoroutineScope
@@ -50,6 +52,7 @@ internal object RadioPlaybackConfig {
  * Media3 opens the master playlist, child playlists and media segments through
  * this resolver, so the same fresh signature is applied to every HLS resource.
  */
+@UnstableApi
 private object NogoumStreamResolver {
     private const val API_URL = "https://www.nogoumfm.net/wp-json/nogoum/v1/stream"
     private const val STREAM_HOST = "live-audio.nogoumfm.net"
@@ -215,13 +218,14 @@ class RadioPlaybackService : MediaLibraryService() {
             )
         )
 
+        @UnstableApi
         override fun onGetItem(
             session: MediaLibrarySession,
             browser: MediaSession.ControllerInfo,
             mediaId: String
         ) = Futures.immediateFuture(
             findLibraryItem(mediaId)?.let { LibraryResult.ofItem(it, null) }
-                ?: LibraryResult.ofError(LibraryResult.RESULT_ERROR_BAD_VALUE)
+                ?: LibraryResult.ofError(SessionError.ERROR_BAD_VALUE)
         )
     }
 
@@ -248,6 +252,7 @@ class RadioPlaybackService : MediaLibraryService() {
         }
     }
 
+    @UnstableApi
     override fun onCreate() {
         super.onCreate()
 

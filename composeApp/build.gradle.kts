@@ -50,6 +50,12 @@ kotlin {
             api(libs.datastore)
             api(libs.koin.core)
         }
+        commonTest.dependencies {
+            implementation(libs.kotlin.test)
+        }
+        androidUnitTest.dependencies {
+            implementation(libs.kotlin.test.junit)
+        }
         dependencies { ksp(libs.androidx.room.compiler) }
     }
 }
