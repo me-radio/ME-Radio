@@ -266,7 +266,7 @@ actual class SpeechEngineManager actual constructor(context: Any) {
 
     companion object {
         private const val ENGINE_PACKAGE_BASE =
-            "https://github.com/airline-tools/ME-Radio/releases/download/speech-engine-v2.1.0/ME-Radio-Arabic-Speech-Engine-v2.1.0-"
+            "https://github.com/me-radio/ME-Radio/releases/download/speech-engine-v2.1.0/ME-Radio-Arabic-Speech-Engine-v2.1.0-"
         private val ENGINE_PACKAGE_SHA256 = mapOf(
             "arm64-v8a" to "8eda67e030fe6c773d42eabfea3e08805f7f96d162da7df67759c6ae05241792",
             "armeabi-v7a" to "76ae473dcc8cf1926bd376f8947ed4c83e86dc649dd6664399de9ba279e718c0",
