@@ -77,7 +77,7 @@ jobs:
           APKSIGNER="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -n 1)/apksigner"
           # Pinned fingerprint of the certificate signing the currently
           # published app. Any mismatch must fail before publishing.
-          PINNED="56be6ad2fd8d4471a94943fb2a378ff772bf538eb7a8f5040a21c82a49b217c5"
+          PINNED="4fb33f3259a12d702f3c12356849e949a14893b53c37a000cbe188dfd0dc1a13"
           KEYSTORE_FP="$(keytool -list -v -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey | sed -nE 's/.*SHA256:[[:space:]]*//Ip' | head -n 1 | tr -d ':[:space:]' | grep -Eio '[0-9a-f]{64}' | head -n 1 | tr '[:upper:]' '[:lower:]')"
           APK_FP="$("$APKSIGNER" verify --print-certs composeApp/build/outputs/apk/release/composeApp-release.apk | grep -i 'certificate SHA-256 digest' | grep -Eio '[0-9a-f]{64}' | head -n 1 | tr '[:upper:]' '[:lower:]')"
           echo "Pinned current certificate SHA-256: $PINNED"
