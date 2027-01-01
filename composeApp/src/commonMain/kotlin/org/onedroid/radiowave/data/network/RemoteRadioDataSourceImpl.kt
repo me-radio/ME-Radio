@@ -4,6 +4,8 @@ import io.ktor.client.HttpClient
 import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.parameter
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.serialization.json.Json
 import kotlinx.datetime.Clock
 import org.jetbrains.compose.resources.ExperimentalResourceApi
@@ -66,19 +68,54 @@ class RemoteRadioDataSourceImpl(
     }
 
     @OptIn(ExperimentalResourceApi::class)
-    override suspend fun fetchMEStations(): Result<List<MEStationDto>, DataError.Remote> {
-        // GitHub is the source of truth. Add a cache-busting query and
-        // no-cache headers so edits to stations.json are visible immediately.
-        val remoteCatalog = safeCall<String> {
-            httpClient.get(ME_RADIO_CATALOG_URL) {
-                parameter("_refresh", Clock.System.now().toEpochMilliseconds())
-                header("Accept", "application/json, text/plain, */*")
-                header("Cache-Control", "no-cache, no-store")
-                header("Pragma", "no-cache")
+    override suspend fun fetchMEStations(): Result<List<MEStationDto>, DataError.Remote> =
+        coroutineScope {
+        val json = Json { ignoreUnknownKeys = true }
+        val nowMs = Clock.System.now().toEpochMilliseconds()
+
+        // Last valid on-device catalog, used only as an offline/failure
+        // fallback. The catalog itself is downloaded fresh on every launch
+        // so stations.json edits reach users immediately.
+        val cachedStations = appPreferences.getCachedStationCatalog()?.let { text ->
+            try {
+                json.decodeFromString<List<MEStationDto>>(text)
+            } catch (_: Exception) {
+                null
             }
         }
 
-        val json = Json { ignoreUnknownKeys = true }
+        // Catalog and Maspero are independent: fetch them in parallel.
+        // Maspero URLs are signed and may expire, so that feed is always
+        // fetched fresh with cache-busting, exactly as before.
+        val catalogDeferred = async {
+            // GitHub is the source of truth. A cache-busting query and
+            // no-cache headers make stations.json edits visible on the
+            // very next app open.
+            safeCall<String> {
+                httpClient.get(ME_RADIO_CATALOG_URL) {
+                    parameter("_refresh", nowMs)
+                    header("Accept", "application/json, text/plain, */*")
+                    header("Cache-Control", "no-cache, no-store")
+                    header("Pragma", "no-cache")
+                }
+            }
+        }
+        val masperoDeferred = async {
+            safeCall<String> {
+                httpClient.get(MASPERO_STREAMS_URL) {
+                    // Maspero publishes short-lived signed CDN URLs. A unique
+                    // query parameter and no-cache headers force a fresh
+                    // snapshot on launch.
+                    parameter("_refresh", nowMs)
+                    header("User-Agent", "ME-Radio/1.0 Android Radio Player")
+                    header("Accept", "application/json, text/plain, */*")
+                    header("Cache-Control", "no-cache, no-store")
+                    header("Pragma", "no-cache")
+                }
+            }
+        }
+
+        val remoteCatalog = catalogDeferred.await()
         val remoteText = (remoteCatalog as? Result.Success)?.data
         val remoteStations = remoteText?.let { text ->
             try {
@@ -95,41 +132,23 @@ class RemoteRadioDataSourceImpl(
         }
 
         val catalog = remoteStations
-            ?: appPreferences.getCachedStationCatalog()?.let { cached ->
-                try {
-                    json.decodeFromString<List<MEStationDto>>(cached)
-                } catch (_: Exception) {
-                    null
-                }
-            }
+            ?: cachedStations
             ?: try {
                 json.decodeFromString<List<MEStationDto>>(
                     Res.readBytes("files/stations.json").decodeToString()
                 )
             } catch (_: Exception) {
-                return when (remoteCatalog) {
+                return@coroutineScope when (remoteCatalog) {
                     is Result.Error -> remoteCatalog
                     is Result.Success -> Result.Error(DataError.Remote.UNKNOWN)
                 }
             }
 
-        // Maspero URLs are signed and may expire. Refresh them when online;
-        // when offline, retain any stream URL already present in the catalog.
-        // GitHub raw may serve JSON files as text/plain. Read the response as
-        // text first, then decode explicitly so Ktor content-type negotiation
-        // cannot reject the Maspero feed.
-        val masperoTextResult = safeCall<String> {
-            httpClient.get(MASPERO_STREAMS_URL) {
-                // Maspero publishes short-lived signed CDN URLs. A unique query
-                // parameter and no-cache headers force a fresh snapshot on launch.
-                parameter("_refresh", Clock.System.now().toEpochMilliseconds())
-                header("User-Agent", "ME-Radio/1.0 Android Radio Player")
-                header("Accept", "application/json, text/plain, */*")
-                header("Cache-Control", "no-cache, no-store")
-                header("Pragma", "no-cache")
-            }
-        }
-        val liveStreams = when (masperoTextResult) {
+        // GitHub raw may serve JSON files as text/plain. Read the response
+        // as text first, then decode explicitly so Ktor content-type
+        // negotiation cannot reject the Maspero feed. When offline, retain
+        // any stream URL already present in the catalog.
+        val liveStreams = when (val masperoTextResult = masperoDeferred.await()) {
             is Result.Success -> try {
                 Json { ignoreUnknownKeys = true }
                     .decodeFromString<List<MasperoStreamDto>>(masperoTextResult.data)
@@ -139,7 +158,7 @@ class RemoteRadioDataSourceImpl(
             is Result.Error -> emptyList()
         }
 
-        return Result.Success(
+        Result.Success(
             catalog.map { station ->
                 val expectedName = station.masperoName?.trim()
                 val liveStation = expectedName?.let { name ->

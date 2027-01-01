@@ -72,9 +72,9 @@
     <string name="contact_label">Contact</string>
     <string name="contact_email">contact.onedroid@gmail.com</string>
     <string name="github_label">Github</string>
-    <string name="github_url">https://github.com/airline-tools/ME-Radio</string>
+    <string name="github_url">https://github.com/me-radio/ME-Radio</string>
     <string name="webpage_label">Webpage</string>
-    <string name="webpage_url">https://github.com/airline-tools/ME-Radio</string>
+    <string name="webpage_url">https://github.com/me-radio/ME-Radio</string>
     <string name="license_label">License</string>
     <string name="license_type">GPL-3.0 license</string>
     <string name="version_label">Version</string>
