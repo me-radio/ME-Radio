@@ -176,13 +176,13 @@ actual class NewsSpeechController actual constructor(context: Any) {
         }
     }
 
-    actual fun prefetch(text: String) {
+    actual fun prefetch(text: String, skipDictionary: Boolean) {
         if (text == prefetchText || text == prefetchedForText || text == preparedPrefetchText) return
         prefetchJob?.cancel()
         prefetchText = text
         prefetchJob = speechScope.launch {
             try {
-                val preparedText = withContext(Dispatchers.Default) {
+                val preparedText = if (skipDictionary) text else withContext(Dispatchers.Default) {
                     prepareWithBudget(text, PREFETCH_PREPARE_BUDGET_MS)
                 }
                 if (!runCatching { engineManager.isInstalled() }.getOrDefault(false)) {
@@ -216,14 +216,14 @@ actual class NewsSpeechController actual constructor(context: Any) {
         return NewsSpeechTextNormalizer.prepare(text) { System.nanoTime() < deadline }
     }
 
-    actual fun speak(text: String, onDone: () -> Unit) {
+    actual fun speak(text: String, onDone: () -> Unit, skipDictionary: Boolean) {
         stop()
         unavailableNotified = false
         completion = onDone
 
         val optionalEngineInstalled = runCatching { engineManager.isInstalled() }.getOrDefault(false)
         if (optionalEngineInstalled) {
-            speakWithOptionalEngine(text)
+            speakWithOptionalEngine(text, skipDictionary)
         } else {
             // Prepare pronunciations off the main thread for both Android TTS and TinyVoca.
             val requestId = utteranceSequence
@@ -243,8 +243,12 @@ actual class NewsSpeechController actual constructor(context: Any) {
                 // partial dictionary + number normalization instead of
                 // ~30s of silence. The old 15s coroutine timeout could not
                 // interrupt the CPU-bound regex loop.
-                val preparedText = cachedPrepared ?: withContext(Dispatchers.Default) {
-                    prepareWithBudget(text, SPEAK_PREPARE_BUDGET_MS)
+                val preparedText = when {
+                    skipDictionary -> text
+                    cachedPrepared != null -> cachedPrepared
+                    else -> withContext(Dispatchers.Default) {
+                        prepareWithBudget(text, SPEAK_PREPARE_BUDGET_MS)
+                    }
                 }
                 mainHandler.post {
                     if (requestId == utteranceSequence) {
@@ -255,7 +259,7 @@ actual class NewsSpeechController actual constructor(context: Any) {
         }
     }
 
-    private fun speakWithOptionalEngine(text: String) {
+    private fun speakWithOptionalEngine(text: String, skipDictionary: Boolean = false) {
         val requestId = utteranceSequence
         synthesisJob = speechScope.launch {
             var preparedText = text
@@ -279,7 +283,7 @@ actual class NewsSpeechController actual constructor(context: Any) {
                     return@launch
                 }
 
-                preparedText = withContext(Dispatchers.Default) {
+                preparedText = if (skipDictionary) text else withContext(Dispatchers.Default) {
                     NewsSpeechTextNormalizer.prepare(text)
                 }
                 val (phrases, voice) = phonemize(preparedText)

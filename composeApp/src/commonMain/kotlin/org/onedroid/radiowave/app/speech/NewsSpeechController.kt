@@ -6,13 +6,18 @@ expect class NewsSpeechController(context: Any) {
      *  speech engine installed), instead of failing silently. */
     var onSpeechUnavailable: ((String) -> Unit)?
 
-    fun speak(text: String, onDone: () -> Unit)
+    /**
+     * Speak [text]. With [skipDictionary] the text is fixed/pre-normalized
+     * (bulletin intro/outro) and bypasses the pronunciation dictionary,
+     * so it is ready instantly even on weak TV hardware.
+     */
+    fun speak(text: String, onDone: () -> Unit, skipDictionary: Boolean = false)
 
     /** Compile the pronunciation dictionary and load speech models early. */
     fun warmUp()
 
     /** Synthesize [text] in the background so a later speak() starts instantly. */
-    fun prefetch(text: String)
+    fun prefetch(text: String, skipDictionary: Boolean = false)
     fun stop()
     fun startBackgroundPlayback()
     fun stopBackgroundPlayback()

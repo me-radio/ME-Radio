@@ -125,7 +125,7 @@ class NewsMatchesViewModel(
         // immediately when the theme ends.
         newsError = null
         speechController.warmUp()
-        speechController.prefetch(buildBulletinIntro())
+        speechController.prefetch(buildBulletinIntro(), skipDictionary = true)
         isReading = true
         isSpeechPaused = false
         phase = BulletinPhase.OPENING
@@ -212,7 +212,7 @@ class NewsMatchesViewModel(
     private fun speakBulletinIntro() {
         if (!isReading || isSpeechPaused || news.isEmpty()) return
         phase = BulletinPhase.INTRO
-        speechController.speak(buildBulletinIntro()) {
+        speechController.speak(buildBulletinIntro(), skipDictionary = true) {
             viewModelScope.launch { if (isReading && !isSpeechPaused) speakSelected() }
         }
     }
@@ -222,7 +222,12 @@ class NewsMatchesViewModel(
         val weekday = listOf("الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت", "الأحد")[date.dayOfWeek.ordinal]
         val gregorianMonths = listOf("يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر")
         val hijri = toTabularHijri(date.toEpochDays() + 2_440_588)
-        return "إليكم أبرز أخبار اليوم، نقرأها لكم يوم $weekday، الموافق ${date.dayOfMonth} من شهر ${gregorianMonths[date.monthNumber - 1]} لعام ${date.year} ميلاديًا، ويوافق ${hijri.third} من شهر ${hijri.second} لعام ${hijri.first} هجريًا. نبدأ الآن نشرتنا الإخبارية."
+        // Fixed template: only the date numbers need normalization.
+        // Skipping the pronunciation dictionary keeps the intro ready
+        // instantly, even on weak TV hardware.
+        return NewsSpeechNumberNormalizer.normalize(
+            "إليكم أبرز أخبار اليوم، نقرأها لكم يوم $weekday، الموافق ${date.dayOfMonth} من شهر ${gregorianMonths[date.monthNumber - 1]} لعام ${date.year} ميلاديًا، ويوافق ${hijri.third} من شهر ${hijri.second} لعام ${hijri.first} هجريًا. نبدأ الآن نشرتنا الإخبارية."
+        )
     }
 
     private fun toTabularHijri(julianDay: Int): Triple<Int, String, Int> {
@@ -294,7 +299,7 @@ class NewsMatchesViewModel(
     private fun speakBulletinOutro() {
         if (!isReading || isSpeechPaused) return
         phase = BulletinPhase.OUTRO
-        speechController.speak("وَهَذِهِ أَهَمُّ الْأَخْبَارِ لِهَذِهِ الْفَتْرَةِ… شُكْرًا لِحُسْنِ اسْتِمَاعِكُمْ.") {
+        speechController.speak("وَهَذِهِ أَهَمُّ الْأَخْبَارِ لِهَذِهِ الْفَتْرَةِ… شُكْرًا لِحُسْنِ اسْتِمَاعِكُمْ.", skipDictionary = true) {
             viewModelScope.launch {
                 if (isReading && !isSpeechPaused) playClosing()
             }
