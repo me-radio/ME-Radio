@@ -6,7 +6,6 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.runBlocking
 
 class AppPreferences(
     private val dataStore: DataStore<Preferences>
@@ -28,7 +27,6 @@ class AppPreferences(
         preferences[newsSpeechVoiceKey] ?: "nf2"
     }.first()
 
-    fun getNewsSpeechVoiceSync(): String = runBlocking { getNewsSpeechVoice() }
 
     suspend fun changeNewsSpeechVoice(value: String) = dataStore.edit { preferences ->
         preferences[newsSpeechVoiceKey] = if (value == "nm2") "nm2" else "nf2"

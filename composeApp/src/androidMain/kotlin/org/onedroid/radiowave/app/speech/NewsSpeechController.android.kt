@@ -181,7 +181,7 @@ actual class NewsSpeechController actual constructor(context: Any) {
         val phrases = ArabicPhonemizer(CattArabicDiacritizer(bridge)).phonemize(expandedText)
         if (phrases.isEmpty()) throw IllegalArgumentException("لا يوجد نص عربي صالح للنطق")
 
-        val voice = if (appPreferences.getNewsSpeechVoiceSync() == "nm2") 3 else 2
+        val voice = if (appPreferences.getNewsSpeechVoice() == "nm2") 3 else 2
         val output = ArrayList<Float>()
         val silenceSamples = (SAMPLE_RATE * 0.16f).toInt()
 
