@@ -57,7 +57,6 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -149,6 +148,8 @@ actual class PlayerController(private val context: Context) : PlayerRepository {
     private val coroutineScope = CoroutineScope(Dispatchers.Main + SupervisorJob())
     private val _metadataState = MutableStateFlow<MetadataState>(MetadataState.Detecting)
     private val _isPlaying = MutableStateFlow(false)
+    private val _playbackState = MutableStateFlow(Player.STATE_IDLE)
+    private val _playbackError = MutableStateFlow<PlaybackException?>(null)
     private val metadataState = _metadataState.asStateFlow()
     private val isPlaying = _isPlaying.asStateFlow()
     val isPlayingFlow = _isPlaying.asStateFlow()
@@ -405,6 +406,10 @@ actual class PlayerController(private val context: Context) : PlayerRepository {
         if (audioUrl.isBlank()) return
         pendingPlayback = PendingPlayback(audioUrl, referer, stationName)
         _metadataState.value = MetadataState.Detecting
+        // Show loading immediately, including while the MediaController
+        // connection to the playback service is still being established.
+        _playbackError.value = null
+        _playbackState.value = Player.STATE_BUFFERING
 
         val connectedPlayer = player
         if (connectedPlayer != null) {
@@ -436,6 +441,9 @@ actual class PlayerController(private val context: Context) : PlayerRepository {
                     player = connected
                     connected.addListener(playerListener)
                     _isPlaying.value = connected.isPlaying
+                    if (pendingPlayback == null) {
+                        _playbackState.value = connected.playbackState
+                    }
 
                     val pending = pendingPlayback
                     if (pending != null) {
@@ -450,11 +458,13 @@ actual class PlayerController(private val context: Context) : PlayerRepository {
                 } catch (_: Exception) {
                     playerFuture = null
                     _isPlaying.value = false
+                    _playbackState.value = Player.STATE_IDLE
                 }
             }, mainExecutor)
         } catch (_: Exception) {
             playerFuture = null
             _isPlaying.value = false
+            _playbackState.value = Player.STATE_IDLE
         }
     }
 
@@ -505,6 +515,8 @@ actual class PlayerController(private val context: Context) : PlayerRepository {
             connectedPlayer.setMediaItem(mediaItem)
         }
         _metadataState.value = MetadataState.Detecting
+        _playbackError.value = null
+        _playbackState.value = Player.STATE_BUFFERING
         connectedPlayer.prepare()
         connectedPlayer.play()
     }
@@ -514,6 +526,10 @@ actual class PlayerController(private val context: Context) : PlayerRepository {
         if (connectedPlayer.isPlaying) {
             connectedPlayer.pause()
         } else {
+            if (connectedPlayer.playbackState != Player.STATE_READY) {
+                _playbackError.value = null
+                _playbackState.value = Player.STATE_BUFFERING
+            }
             connectedPlayer.play()
         }
         vibrateDevice()
@@ -533,6 +549,10 @@ actual class PlayerController(private val context: Context) : PlayerRepository {
         }
 
         override fun onPlaybackStateChanged(playbackState: Int) {
+            _playbackState.value = playbackState
+            if (playbackState == Player.STATE_READY || playbackState == Player.STATE_BUFFERING) {
+                _playbackError.value = null
+            }
             when (playbackState) {
                 Player.STATE_IDLE, Player.STATE_ENDED -> {
                     metadataTimeoutJob?.cancel()
@@ -549,6 +569,11 @@ actual class PlayerController(private val context: Context) : PlayerRepository {
                     _metadataState.value = MetadataState.Detecting
                 }
             }
+        }
+
+        override fun onPlayerError(error: PlaybackException) {
+            _playbackError.value = error
+            _playbackState.value = Player.STATE_IDLE
         }
 
         override fun onIsPlayingChanged(isNowPlaying: Boolean) {
@@ -651,39 +676,22 @@ actual class PlayerController(private val context: Context) : PlayerRepository {
      */
     @Composable
     private fun PlayerStatusBanner(onRetryClick: () -> Unit) {
-        val playbackState = remember { mutableIntStateOf(player?.playbackState ?: Player.STATE_IDLE) }
-        val hasError = remember { mutableStateOf(false) }
-        var playbackError by remember { mutableStateOf<PlaybackException?>(null) }
+        // Collect controller-level state flows instead of attaching a
+        // listener here: `player` is a plain var assigned asynchronously
+        // when the MediaController connects, so a DisposableEffect(player)
+        // composed before connection captured null and never received the
+        // STATE_BUFFERING event, and the loading banner never appeared.
+        val playbackState by _playbackState.collectAsState()
+        val playbackError by _playbackError.collectAsState()
+        val hasError = playbackError != null
         val context = LocalContext.current
-        val isNogoumStation = remember(player?.currentMediaItem?.mediaId, player?.currentMediaItem?.localConfiguration?.uri) {
-            val current = player?.currentMediaItem
-            current?.localConfiguration?.uri?.host.equals("live-audio.nogoumfm.net", ignoreCase = true) ||
-                current?.mediaMetadata?.title?.toString()?.contains("نجوم", ignoreCase = true) == true
-        }
+        val currentItem = player?.currentMediaItem
+        val isNogoumStation =
+            currentItem?.localConfiguration?.uri?.host.equals("live-audio.nogoumfm.net", ignoreCase = true) ||
+                currentItem?.mediaMetadata?.title?.toString()?.contains("نجوم", ignoreCase = true) == true
 
-        DisposableEffect(player) {
-            val connectedPlayer = player
-            val listener = object : Player.Listener {
-                override fun onPlaybackStateChanged(state: Int) {
-                    playbackState.intValue = state
-                    if (state == Player.STATE_READY || state == Player.STATE_BUFFERING) {
-                        hasError.value = false
-                        playbackError = null
-                    }
-                }
-
-                override fun onPlayerError(error: PlaybackException) {
-                    hasError.value = true
-                    playbackError = error
-                }
-            }
-
-            connectedPlayer?.addListener(listener)
-            onDispose { connectedPlayer?.removeListener(listener) }
-        }
-
-        val isBuffering = playbackState.intValue == Player.STATE_BUFFERING
-        if (!hasError.value && !isBuffering) return
+        val isBuffering = playbackState == Player.STATE_BUFFERING
+        if (!hasError && !isBuffering) return
 
         val loadingText = stringResource(Res.string.station_loading)
         val errorText = stringResource(Res.string.station_error)
@@ -692,14 +700,14 @@ actual class PlayerController(private val context: Context) : PlayerRepository {
                 .fillMaxWidth()
                 .padding(horizontal = 8.dp, vertical = 4.dp)
                 .semantics {
-                    liveRegion = if (hasError.value) LiveRegionMode.Assertive else LiveRegionMode.Polite
-                    contentDescription = if (hasError.value) errorText else loadingText
+                    liveRegion = if (hasError) LiveRegionMode.Assertive else LiveRegionMode.Polite
+                    contentDescription = if (hasError) errorText else loadingText
                 },
             shape = RoundedCornerShape(10.dp),
-            color = if (hasError.value) Color(0xFF3A1418) else Color(0xFF16263B),
+            color = if (hasError) Color(0xFF3A1418) else Color(0xFF16263B),
             border = androidx.compose.foundation.BorderStroke(
                 1.dp,
-                if (hasError.value) Color.Red.copy(alpha = .55f) else Color(0xFFC5A059).copy(alpha = .45f)
+                if (hasError) Color.Red.copy(alpha = .55f) else Color(0xFFC5A059).copy(alpha = .45f)
             )
         ) {
             Row(
@@ -709,7 +717,7 @@ actual class PlayerController(private val context: Context) : PlayerRepository {
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                if (hasError.value) {
+                if (hasError) {
                     Text(
                         text = errorText,
                         color = Color(0xFFFF8A8A),
