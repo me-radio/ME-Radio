@@ -38,13 +38,13 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
-    # Quality gates: a failing test or lint error must stop the build
-    # before anything is published to users.
-    - name: Run unit tests
-      run: ./gradlew :composeApp:testDebugUnitTest --stacktrace
+      # Quality gates: a failing test or lint error must stop the build
+      # before anything is published to users.
+      - name: Run unit tests
+        run: ./gradlew :composeApp:testDebugUnitTest --stacktrace
 
-    - name: Run Android lint
-      run: ./gradlew :composeApp:lintDebug --stacktrace
+      - name: Run Android lint
+        run: ./gradlew :composeApp:lintDebug --stacktrace
 
       # Restore the single persistent signing key. The cache key must never be changed.
       - name: Restore persistent Android signing key
