@@ -22,6 +22,9 @@ data class AppUpdateInfo(
     val downloadUrl: String
 )
 
+// Must match versionCodeOffset in composeApp/build.gradle.kts.
+private const val VERSION_CODE_OFFSET = 100_000L
+
 object AppUpdateChecker {
     suspend fun check(context: Context): AppUpdateInfo? = withContext(Dispatchers.IO) {
         val connection = (URL("https://api.github.com/repos/me-radio/ME-Radio/releases/latest")
@@ -34,8 +37,16 @@ object AppUpdateChecker {
             if (connection.responseCode != HttpURLConnection.HTTP_OK) return@withContext null
 
             val release = JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
-            val latestCode = release.optString("tag_name").removePrefix("v").toLongOrNull()
+            val tagSequence = release.optString("tag_name").removePrefix("v").toLongOrNull()
                 ?: return@withContext null
+            // Release tags carry the CI sequence (v557); installed
+            // versionCodes add the offset from composeApp/build.gradle.kts.
+            // Tags that already include the offset are used as-is.
+            val latestCode = if (tagSequence < VERSION_CODE_OFFSET) {
+                VERSION_CODE_OFFSET + tagSequence
+            } else {
+                tagSequence
+            }
             val packageInfo = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 context.packageManager.getPackageInfo(
                     context.packageName,
@@ -132,7 +143,13 @@ object AppUpdateDownloader {
                     @Suppress("DEPRECATION")
                     archiveInfo.versionCode.toLong()
                 }
-                if (archiveInfo.packageName != context.packageName || archiveVersion != update.versionCode) {
+                val expectedArchiveVersions = setOf(
+                    update.versionCode,
+                    update.versionCode - VERSION_CODE_OFFSET
+                )
+                if (archiveInfo.packageName != context.packageName ||
+                    archiveVersion !in expectedArchiveVersions
+                ) {
                     throw IllegalStateException("ملف التحديث لا يطابق إصدار ME Radio المتوقع")
                 }
                 onProgress(100)

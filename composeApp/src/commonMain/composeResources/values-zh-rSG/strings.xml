@@ -74,12 +74,12 @@
 	
     <!--About-->
     <string name="about">关于</string>
-    <string name="developer">由 OneDroid 开发</string>
+    <string name="developer">基于 OneDroid 的 RadioWave</string>
     <string name="maintainer">由 Tawhid Monowar 维护</string>
     <string name="last_updated_label">上次更新</string>
     <string name="last_updated_date">2025年4月</string>
     <string name="contact_label">联系方式</string>
-    <string name="contact_email">contact.onedroid@gmail.com</string>
+    <string name="contact_email">https://github.com/me-radio/ME-Radio/issues</string>
     <string name="github_label">Github</string>
     <string name="github_url">https://github.com/OneDroid/RadioWave</string>
     <string name="webpage_label">网页</string>

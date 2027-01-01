@@ -1,4 +1,4 @@
-rootProject.name = "RadioWave"
+rootProject.name = "ME-Radio"
 enableFeaturePreview("TYPESAFE_PROJECT_ACCESSORS")
 
 pluginManagement {

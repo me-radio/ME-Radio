@@ -149,6 +149,7 @@ actual class PlayerController(private val context: Context) : PlayerRepository {
     private val _isPlaying = MutableStateFlow(false)
     private val metadataState = _metadataState.asStateFlow()
     private val isPlaying = _isPlaying.asStateFlow()
+    val isPlayingFlow = _isPlaying.asStateFlow()
     private var metadataTimeoutJob: Job? = null
 
     private val vibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
