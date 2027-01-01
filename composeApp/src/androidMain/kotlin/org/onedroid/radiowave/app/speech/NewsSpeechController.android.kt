@@ -41,6 +41,17 @@ actual class NewsSpeechController actual constructor(context: Any) {
     }
 
     actual var onSpeechUnavailable: ((String) -> Unit)? = null
+    actual var onEngineDisabled: ((String) -> Unit)? = null
+
+    actual fun consumeEngineCrashNotice(): String? =
+        runCatching { engineManager.consumeCrashNotice() }.getOrNull()
+
+    private fun disableEngineAfterFailure() {
+        runCatching { engineManager.disableAfterFailure() }
+        val message = runCatching { engineManager.consumeCrashNotice() }.getOrNull()
+            ?: return
+        mainHandler.post { onEngineDisabled?.invoke(message) }
+    }
     private var completion: (() -> Unit)? = null
     private var initFailed = false
     private var arabicAvailable = true
@@ -169,8 +180,16 @@ actual class NewsSpeechController actual constructor(context: Any) {
                 // Compile the ~960 dictionary regexes and load ONNX models
                 // before the opening theme ends, not after it.
                 runCatching { NewsSpeechTextNormalizer.warmUp() }
-                if (runCatching { engineManager.isInstalled() }.getOrDefault(false)) {
-                    runCatching { engineManager.runtimeBridge().initialize() }
+                if (runCatching { engineManager.isEnabled() }.getOrDefault(false) &&
+                    engineManager.beginNativeUse("warmup-initialize")
+                ) {
+                    try {
+                        engineManager.runtimeBridge().initialize()
+                    } catch (error: Throwable) {
+                        disableEngineAfterFailure()
+                    } finally {
+                        engineManager.endNativeUse()
+                    }
                 }
             }
         }
@@ -185,7 +204,7 @@ actual class NewsSpeechController actual constructor(context: Any) {
                 val preparedText = if (skipDictionary) text else withContext(Dispatchers.Default) {
                     prepareWithBudget(text, PREFETCH_PREPARE_BUDGET_MS)
                 }
-                if (!runCatching { engineManager.isInstalled() }.getOrDefault(false)) {
+                if (!runCatching { engineManager.isEnabled() }.getOrDefault(false)) {
                     // System TTS: cache the prepared text so speak() after
                     // the theme/separator does not pay dictionary cost then.
                     // Previously prefetch no-oped without the optional
@@ -197,7 +216,19 @@ actual class NewsSpeechController actual constructor(context: Any) {
                     }
                     return@launch
                 }
-                val audio = synthesizeWithTinyVoca(preparedText)
+                if (!engineManager.beginNativeUse("prefetch-synthesis")) {
+                    return@launch
+                }
+                val audio = try {
+                    synthesizeWithTinyVoca(preparedText)
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (error: Throwable) {
+                    disableEngineAfterFailure()
+                    throw error
+                } finally {
+                    engineManager.endNativeUse()
+                }
                 if (prefetchText == text) {
                     prefetchedAudio = audio
                     prefetchedForText = text
@@ -221,7 +252,7 @@ actual class NewsSpeechController actual constructor(context: Any) {
         unavailableNotified = false
         completion = onDone
 
-        val optionalEngineInstalled = runCatching { engineManager.isInstalled() }.getOrDefault(false)
+        val optionalEngineInstalled = runCatching { engineManager.isEnabled() }.getOrDefault(false)
         if (optionalEngineInstalled) {
             speakWithOptionalEngine(text, skipDictionary)
         } else {
@@ -264,6 +295,7 @@ actual class NewsSpeechController actual constructor(context: Any) {
         synthesisJob = speechScope.launch {
             var preparedText = text
             var playedAny = false
+            var nativeUseBegun = false
             try {
                 // Audio prefetched during the opening theme / stinger.
                 if (prefetchText == text) {
@@ -283,6 +315,18 @@ actual class NewsSpeechController actual constructor(context: Any) {
                     return@launch
                 }
 
+                // Breadcrumb covers first bulletin synthesis (model load
+                // + phonemize + TinyVoca): the Xiaomi Box went silent
+                // here, then the app closed.
+                nativeUseBegun = engineManager.beginNativeUse("bulletin-synthesis")
+                if (!nativeUseBegun) {
+                    mainHandler.post {
+                        if (requestId == utteranceSequence) {
+                            if (ready) speakSystemNow(text) else pendingText = text
+                        }
+                    }
+                    return@launch
+                }
                 preparedText = if (skipDictionary) text else withContext(Dispatchers.Default) {
                     NewsSpeechTextNormalizer.prepare(text)
                 }
@@ -318,6 +362,7 @@ actual class NewsSpeechController actual constructor(context: Any) {
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Throwable) {
+                disableEngineAfterFailure()
                 if (playedAny) {
                     // Do not repeat already-played speech via system TTS.
                     finishGeneratedSpeech(requestId)
@@ -328,6 +373,8 @@ actual class NewsSpeechController actual constructor(context: Any) {
                         }
                     }
                 }
+            } finally {
+                if (nativeUseBegun) engineManager.endNativeUse()
             }
         }
     }
