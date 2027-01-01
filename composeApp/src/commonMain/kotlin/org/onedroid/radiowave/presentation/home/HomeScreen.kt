@@ -2,6 +2,7 @@ package org.onedroid.radiowave.presentation.home
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.layout.ContentScale
@@ -45,6 +46,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -242,6 +247,16 @@ fun HomeScreen(
 
 
     if (showExitOptions) {
+        val closeFocusRequester = remember { FocusRequester() }
+        val sleepFocusRequester = remember { FocusRequester() }
+        val backFocusRequester = remember { FocusRequester() }
+        // AlertDialog has no confirm button to receive initial focus, so
+        // D-pad focus never entered the body buttons on TV. Start on the
+        // safe option (رجوع).
+        LaunchedEffect(Unit) {
+            delay(100)
+            backFocusRequester.requestFocus()
+        }
         AlertDialog(
             onDismissRequest = { showExitOptions = false },
             title = { Text("إغلاق ME Radio") },
@@ -257,30 +272,34 @@ fun HomeScreen(
                         "اختر إغلاق التطبيق الآن أو تشغيل مؤقت النوم.",
                         modifier = Modifier.padding(bottom = 8.dp)
                     )
-                    TextButton(
-                        modifier = Modifier.fillMaxWidth(),
+                    ExitDialogButton(
+                        text = "إغلاق التطبيق",
+                        color = Color(0xFFFF8A80),
+                        focusRequester = closeFocusRequester,
+                        down = sleepFocusRequester,
                         onClick = {
                             showExitOptions = false
                             closeAppNow()
                         }
-                    ) {
-                        Text("إغلاق التطبيق", color = Color(0xFFFF8A80))
-                    }
-                    TextButton(
-                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    ExitDialogButton(
+                        text = "مؤقت النوم",
+                        color = Color(0xFFE8CC8B),
+                        focusRequester = sleepFocusRequester,
+                        up = closeFocusRequester,
+                        down = backFocusRequester,
                         onClick = {
                             showExitOptions = false
                             showSleepTimerOptions = true
                         }
-                    ) {
-                        Text("مؤقت النوم", color = Color(0xFFE8CC8B))
-                    }
-                    TextButton(
-                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    ExitDialogButton(
+                        text = "رجوع",
+                        color = Color(0xFFE8CC8B),
+                        focusRequester = backFocusRequester,
+                        up = sleepFocusRequester,
                         onClick = { showExitOptions = false }
-                    ) {
-                        Text("رجوع", color = Color(0xFFE8CC8B))
-                    }
+                    )
                 }
             },
             confirmButton = {},
@@ -299,50 +318,88 @@ fun HomeScreen(
             90 to "ساعة ونصف",
             120 to "ساعتان"
         )
+        // Same TV-remote pattern as the exit dialog: explicit focus
+        // requesters + up/down chain + visible focused state, with
+        // initial focus on the first duration option.
+        val optionFocusRequesters = remember { timerOptions.map { FocusRequester() } }
+        val customToggleFocusRequester = remember { FocusRequester() }
+        val customFieldFocusRequester = remember { FocusRequester() }
+        val customStartFocusRequester = remember { FocusRequester() }
+        val cancelTimerFocusRequester = remember { FocusRequester() }
+        val sleepBackFocusRequester = remember { FocusRequester() }
+        val customStartEnabled =
+            customSleepTimerMinutes.toIntOrNull()?.let { it > 0 } == true
+        LaunchedEffect(Unit) {
+            delay(100)
+            optionFocusRequesters.first().requestFocus()
+        }
         AlertDialog(
             onDismissRequest = { showSleepTimerOptions = false },
             title = { Text("مؤقت النوم") },
             text = {
-                Column {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
                     Text(
                         "سيستمر الصوت حتى انتهاء المدة، ثم يتوقف التشغيل ويُغلق التطبيق تلقائيًا.",
                         modifier = Modifier.padding(bottom = 8.dp)
                     )
-                    timerOptions.forEach { (minutes, label) ->
-                        TextButton(
-                            modifier = Modifier.fillMaxWidth(),
+                    timerOptions.forEachIndexed { index, (minutes, label) ->
+                        ExitDialogButton(
+                            text = label,
+                            color = Color(0xFFE8CC8B),
+                            focusRequester = optionFocusRequesters[index],
+                            up = optionFocusRequesters.getOrNull(index - 1),
+                            down = optionFocusRequesters.getOrNull(index + 1)
+                                ?: customToggleFocusRequester,
                             onClick = {
                                 scheduleSleepTimer(minutes)
                                 showSleepTimerOptions = false
                             }
-                        ) {
-                            Text(label, color = Color(0xFFE8CC8B))
-                        }
-                    }
-                    TextButton(
-                        modifier = Modifier.fillMaxWidth(),
-                        onClick = { showCustomSleepTimer = !showCustomSleepTimer }
-                    ) {
-                        Text(
-                            if (showCustomSleepTimer) "إخفاء الوقت المخصص" else "مدة مخصصة",
-                            color = Color(0xFFE8CC8B)
                         )
                     }
+                    ExitDialogButton(
+                        text = if (showCustomSleepTimer) "إخفاء الوقت المخصص" else "مدة مخصصة",
+                        color = Color(0xFFE8CC8B),
+                        focusRequester = customToggleFocusRequester,
+                        up = optionFocusRequesters.last(),
+                        down = if (showCustomSleepTimer) {
+                            customFieldFocusRequester
+                        } else {
+                            cancelTimerFocusRequester
+                        },
+                        onClick = { showCustomSleepTimer = !showCustomSleepTimer }
+                    )
                     if (showCustomSleepTimer) {
                         OutlinedTextField(
                             value = customSleepTimerMinutes,
                             onValueChange = { value ->
                                 customSleepTimerMinutes = value.filter(Char::isDigit)
                             },
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .focusRequester(customFieldFocusRequester)
+                                .focusProperties {
+                                    up = customToggleFocusRequester
+                                    down = if (customStartEnabled) {
+                                        customStartFocusRequester
+                                    } else {
+                                        cancelTimerFocusRequester
+                                    }
+                                },
                             label = { Text("المدة بالدقائق") },
                             placeholder = { Text("مثال: 75") },
                             singleLine = true,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
                         )
-                        TextButton(
-                            modifier = Modifier.fillMaxWidth(),
-                            enabled = customSleepTimerMinutes.toIntOrNull()?.let { it > 0 } == true,
+                        ExitDialogButton(
+                            text = "تشغيل المدة المخصصة",
+                            color = Color(0xFFE8CC8B),
+                            focusRequester = customStartFocusRequester,
+                            up = customFieldFocusRequester,
+                            down = cancelTimerFocusRequester,
+                            enabled = customStartEnabled,
                             onClick = {
                                 customSleepTimerMinutes.toIntOrNull()?.takeIf { it > 0 }?.let {
                                     scheduleSleepTimer(it)
@@ -350,26 +407,35 @@ fun HomeScreen(
                                     showCustomSleepTimer = false
                                 }
                             }
-                        ) {
-                            Text("تشغيل المدة المخصصة", color = Color(0xFFE8CC8B))
-                        }
+                        )
                     }
-                    TextButton(
-                        modifier = Modifier.fillMaxWidth(),
+                    ExitDialogButton(
+                        text = "إلغاء المؤقت الحالي",
+                        color = Color(0xFFFF8A80),
+                        focusRequester = cancelTimerFocusRequester,
+                        up = when {
+                            showCustomSleepTimer && customStartEnabled ->
+                                customStartFocusRequester
+                            showCustomSleepTimer -> customFieldFocusRequester
+                            else -> customToggleFocusRequester
+                        },
+                        down = sleepBackFocusRequester,
                         onClick = {
                             cancelSleepTimer()
                             showSleepTimerOptions = false
                             showCustomSleepTimer = false
                         }
-                    ) {
-                        Text("إلغاء المؤقت الحالي", color = Color(0xFFFF8A80))
-                    }
+                    )
                 }
             },
             confirmButton = {
-                TextButton(onClick = { showSleepTimerOptions = false }) {
-                    Text("رجوع")
-                }
+                ExitDialogButton(
+                    text = "رجوع",
+                    color = Color(0xFFE8CC8B),
+                    focusRequester = sleepBackFocusRequester,
+                    up = cancelTimerFocusRequester,
+                    onClick = { showSleepTimerOptions = false }
+                )
             },
             containerColor = Color(0xFF142641),
             titleContentColor = Color(0xFFE8CC8B),
@@ -507,4 +573,44 @@ private fun ShowAboutDialog(
             }
         }
     )
+}
+/**
+ * Full-width dialog action that is visibly focusable with a TV remote:
+ * gold background/border while focused, explicit D-pad up/down chain.
+ * Enter/center activation comes from TextButton's clickable semantics.
+ */
+@Composable
+private fun ExitDialogButton(
+    text: String,
+    color: Color,
+    focusRequester: FocusRequester,
+    up: FocusRequester? = null,
+    down: FocusRequester? = null,
+    enabled: Boolean = true,
+    onClick: () -> Unit
+) {
+    var focused by remember { mutableStateOf(false) }
+    TextButton(
+        modifier = Modifier
+            .fillMaxWidth()
+            .focusRequester(focusRequester)
+            .focusProperties {
+                if (up != null) this.up = up
+                if (down != null) this.down = down
+            }
+            .onFocusChanged { focused = it.isFocused }
+            .background(
+                if (focused) Color(0xFFC5A059) else Color.Transparent,
+                RoundedCornerShape(8.dp)
+            )
+            .border(
+                width = if (focused) 2.dp else 0.dp,
+                color = if (focused) Color(0xFFE8CC8B) else Color.Transparent,
+                shape = RoundedCornerShape(8.dp)
+            ),
+        enabled = enabled,
+        onClick = onClick
+    ) {
+        Text(text, color = if (focused) Color(0xFF10243A) else color)
+    }
 }
