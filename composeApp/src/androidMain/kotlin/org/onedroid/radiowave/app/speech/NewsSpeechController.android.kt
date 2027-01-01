@@ -55,6 +55,8 @@ actual class NewsSpeechController actual constructor(context: Any) {
     @Volatile private var prefetchText: String? = null
     @Volatile private var prefetchedAudio: FloatArray? = null
     @Volatile private var prefetchedForText: String? = null
+    @Volatile private var preparedPrefetchText: String? = null
+    @Volatile private var preparedPrefetch: String? = null
     @Volatile private var activeAudioTrack: AudioTrack? = null
     private lateinit var engine: TextToSpeech
 
@@ -174,15 +176,26 @@ actual class NewsSpeechController actual constructor(context: Any) {
         }
     }
 
-    actual fun prefetch(text: String) {
-        if (text == prefetchText || text == prefetchedForText) return
-        if (!runCatching { engineManager.isInstalled() }.getOrDefault(false)) return
+    actual fun prefetch(text: String, skipDictionary: Boolean) {
+        if (text == prefetchText || text == prefetchedForText || text == preparedPrefetchText) return
         prefetchJob?.cancel()
         prefetchText = text
         prefetchJob = speechScope.launch {
             try {
-                val preparedText = withContext(Dispatchers.Default) {
-                    NewsSpeechTextNormalizer.prepare(text)
+                val preparedText = if (skipDictionary) text else withContext(Dispatchers.Default) {
+                    prepareWithBudget(text, PREFETCH_PREPARE_BUDGET_MS)
+                }
+                if (!runCatching { engineManager.isInstalled() }.getOrDefault(false)) {
+                    // System TTS: cache the prepared text so speak() after
+                    // the theme/separator does not pay dictionary cost then.
+                    // Previously prefetch no-oped without the optional
+                    // engine, so preparation only started after the theme.
+                    if (prefetchText == text) {
+                        preparedPrefetch = preparedText
+                        preparedPrefetchText = text
+                        prefetchText = null
+                    }
+                    return@launch
                 }
                 val audio = synthesizeWithTinyVoca(preparedText)
                 if (prefetchText == text) {
@@ -198,25 +211,45 @@ actual class NewsSpeechController actual constructor(context: Any) {
         }
     }
 
-    actual fun speak(text: String, onDone: () -> Unit) {
+    private fun prepareWithBudget(text: String, budgetMs: Long): String {
+        val deadline = System.nanoTime() + budgetMs * 1_000_000L
+        return NewsSpeechTextNormalizer.prepare(text) { System.nanoTime() < deadline }
+    }
+
+    actual fun speak(text: String, skipDictionary: Boolean, onDone: () -> Unit) {
         stop()
         unavailableNotified = false
         completion = onDone
 
         val optionalEngineInstalled = runCatching { engineManager.isInstalled() }.getOrDefault(false)
         if (optionalEngineInstalled) {
-            speakWithOptionalEngine(text)
+            speakWithOptionalEngine(text, skipDictionary)
         } else {
             // Prepare pronunciations off the main thread for both Android TTS and TinyVoca.
             val requestId = utteranceSequence
             speechScope.launch {
-                // On weak TV hardware dictionary warm-up + prepare can take
-                // very long; never let preparation silence the bulletin.
-                val preparedText = withTimeoutOrNull(15_000) {
-                    withContext(Dispatchers.Default) {
-                        NewsSpeechTextNormalizer.prepare(text)
+                // Use text prepared during the theme/separator when ready;
+                // wait briefly for an in-flight prefetch of this same text.
+                if (preparedPrefetchText != text && prefetchText == text) {
+                    withTimeoutOrNull(PREFETCH_WAIT_MS) { prefetchJob?.join() }
+                }
+                val cachedPrepared = if (preparedPrefetchText == text) preparedPrefetch else null
+                if (cachedPrepared != null) {
+                    preparedPrefetch = null
+                    preparedPrefetchText = null
+                }
+                // Short cooperative budget: phones finish well inside it
+                // (full pronunciation quality); weak TVs stop early with
+                // partial dictionary + number normalization instead of
+                // ~30s of silence. The old 15s coroutine timeout could not
+                // interrupt the CPU-bound regex loop.
+                val preparedText = when {
+                    skipDictionary -> text
+                    cachedPrepared != null -> cachedPrepared
+                    else -> withContext(Dispatchers.Default) {
+                        prepareWithBudget(text, SPEAK_PREPARE_BUDGET_MS)
                     }
-                } ?: text
+                }
                 mainHandler.post {
                     if (requestId == utteranceSequence) {
                         if (ready) speakSystemNow(preparedText) else pendingText = preparedText
@@ -226,7 +259,7 @@ actual class NewsSpeechController actual constructor(context: Any) {
         }
     }
 
-    private fun speakWithOptionalEngine(text: String) {
+    private fun speakWithOptionalEngine(text: String, skipDictionary: Boolean = false) {
         val requestId = utteranceSequence
         synthesisJob = speechScope.launch {
             var preparedText = text
@@ -250,7 +283,7 @@ actual class NewsSpeechController actual constructor(context: Any) {
                     return@launch
                 }
 
-                preparedText = withContext(Dispatchers.Default) {
+                preparedText = if (skipDictionary) text else withContext(Dispatchers.Default) {
                     NewsSpeechTextNormalizer.prepare(text)
                 }
                 val (phrases, voice) = phonemize(preparedText)
@@ -500,5 +533,8 @@ actual class NewsSpeechController actual constructor(context: Any) {
         private const val TARGET_PEAK = 0.82f
         private const val MAX_GAIN = 4.0f
         private const val MAX_PHONEMES = 500
+        private const val PREFETCH_PREPARE_BUDGET_MS = 7_000L
+        private const val SPEAK_PREPARE_BUDGET_MS = 2_500L
+        private const val PREFETCH_WAIT_MS = 2_000L
     }
 }
