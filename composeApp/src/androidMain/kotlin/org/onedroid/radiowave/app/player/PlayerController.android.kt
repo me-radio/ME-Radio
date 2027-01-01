@@ -121,6 +121,7 @@ import org.onedroid.radiowave.presentation.home.components.RadioDetails
 import radiowave.composeapp.generated.resources.Res
 import radiowave.composeapp.generated.resources.broken_image_radio
 import radiowave.composeapp.generated.resources.detecting
+import radiowave.composeapp.generated.resources.live_indicator
 import radiowave.composeapp.generated.resources.now_playing
 import radiowave.composeapp.generated.resources.unable_to_detect
 
@@ -798,7 +799,7 @@ actual class PlayerController(private val context: Context) : PlayerRepository {
             ) {
                 Image(
                     painter = painterResource(id = R.drawable.ic_circle),
-                    contentDescription = "Blinking Dot",
+                    contentDescription = stringResource(Res.string.live_indicator),
                     modifier = Modifier.size(10.dp),
                     colorFilter = ColorFilter.tint(Color.Red)
                 )

@@ -80,4 +80,11 @@
     <string name="version_label">Version</string>
     <string name="version_number">1.0.0</string>
     <string name="about_app">ME Radio brings Egyptian and Arabic radio stations together in one internet radio player. Station streams are refreshed from their maintained sources.</string>
+    <string name="save">Save</string>
+    <string name="saved">Saved</string>
+    <string name="share">Share</string>
+    <string name="webpage">Webpage</string>
+    <string name="app_icon">App Icon</string>
+    <string name="live_indicator">Live Indicator</string>
+    <string name="clear_data">Clear</string>
 </resources>

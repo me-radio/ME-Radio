@@ -17,6 +17,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import org.jetbrains.compose.resources.painterResource
+import org.jetbrains.compose.resources.stringResource
 import org.onedroid.radiowave.app.theme.extraSmall
 import org.onedroid.radiowave.app.theme.thin
 import radiowave.composeapp.generated.resources.Res
@@ -24,6 +25,10 @@ import radiowave.composeapp.generated.resources.ic_bookmark
 import radiowave.composeapp.generated.resources.ic_bookmark_border
 import radiowave.composeapp.generated.resources.ic_internet
 import radiowave.composeapp.generated.resources.ic_share
+import radiowave.composeapp.generated.resources.save
+import radiowave.composeapp.generated.resources.saved
+import radiowave.composeapp.generated.resources.share
+import radiowave.composeapp.generated.resources.webpage
 
 @Composable
 fun RadioActionButtons(
@@ -52,7 +57,7 @@ fun RadioActionButtons(
                     painter = if (isSaved) painterResource(Res.drawable.ic_bookmark) else painterResource(
                         Res.drawable.ic_bookmark_border
                     ),
-                    contentDescription = "Save"
+                    contentDescription = stringResource(if (isSaved) Res.string.saved else Res.string.save)
                 )
                 Spacer(modifier = Modifier.width(extraSmall))
                 Text(
@@ -72,7 +77,7 @@ fun RadioActionButtons(
                 Icon(
                     modifier = Modifier.size(20.dp),
                     painter = painterResource(Res.drawable.ic_share),
-                    contentDescription = "Share"
+                    contentDescription = stringResource(Res.string.share)
                 )
                 Spacer(modifier = Modifier.width(5.dp))
                 Text(text = "Share")
@@ -90,7 +95,7 @@ fun RadioActionButtons(
                 Icon(
                     modifier = Modifier.size(20.dp),
                     painter = painterResource(Res.drawable.ic_internet),
-                    contentDescription = "Webpage"
+                    contentDescription = stringResource(Res.string.webpage)
                 )
                 Spacer(modifier = Modifier.width(6.dp))
                 Text(text = "Webpage")

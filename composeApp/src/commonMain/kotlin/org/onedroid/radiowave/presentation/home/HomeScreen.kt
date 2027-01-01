@@ -90,6 +90,7 @@ import org.onedroid.radiowave.presentation.home.components.single
 import org.onedroid.radiowave.presentation.home.components.title
 import radiowave.composeapp.generated.resources.Res
 import radiowave.composeapp.generated.resources.about_app
+import radiowave.composeapp.generated.resources.app_icon
 import radiowave.composeapp.generated.resources.app_name
 import radiowave.composeapp.generated.resources.contact_email
 import radiowave.composeapp.generated.resources.contact_label
@@ -407,7 +408,7 @@ private fun ShowAboutDialog(
                 Image(
                     modifier = Modifier.size(100.dp).padding(bottom = medium),
                     painter = painterResource(Res.drawable.ic_launcher),
-                    contentDescription = "App Icon"
+                    contentDescription = stringResource(Res.string.app_icon)
                 )
                 Text(
                     style = MaterialTheme.typography.titleLarge,

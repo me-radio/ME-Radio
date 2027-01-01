@@ -21,11 +21,16 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import org.jetbrains.compose.resources.painterResource
+import org.jetbrains.compose.resources.stringResource
 import radiowave.composeapp.generated.resources.Res
 import radiowave.composeapp.generated.resources.ic_pause
 import radiowave.composeapp.generated.resources.ic_play
 import radiowave.composeapp.generated.resources.ic_volume_down
 import radiowave.composeapp.generated.resources.ic_volume_up
+import radiowave.composeapp.generated.resources.pause
+import radiowave.composeapp.generated.resources.play
+import radiowave.composeapp.generated.resources.volume_down
+import radiowave.composeapp.generated.resources.volume_up
 
 @Composable
 fun PlayerFullWidthView(
@@ -56,7 +61,7 @@ fun PlayerFullWidthView(
                 Icon(
                     modifier = Modifier.size(20.dp),
                     painter = painterResource(Res.drawable.ic_volume_down),
-                    contentDescription = "Collapse",
+                    contentDescription = stringResource(Res.string.volume_down),
                     tint = Color(0xFF142039)
                 )
             }
@@ -78,7 +83,7 @@ fun PlayerFullWidthView(
                     } else {
                         painterResource(Res.drawable.ic_play)
                     },
-                    contentDescription = "Pause or Play",
+                    contentDescription = stringResource(if (isPlaying) Res.string.pause else Res.string.play),
                     tint = MaterialTheme.colorScheme.onPrimaryContainer
                 )
             }
@@ -96,7 +101,7 @@ fun PlayerFullWidthView(
                 Icon(
                     modifier = Modifier.size(20.dp),
                     painter = painterResource(Res.drawable.ic_volume_up),
-                    contentDescription = "Collapse",
+                    contentDescription = stringResource(Res.string.volume_up),
                     tint = MaterialTheme.colorScheme.onPrimaryContainer
                 )
             }
