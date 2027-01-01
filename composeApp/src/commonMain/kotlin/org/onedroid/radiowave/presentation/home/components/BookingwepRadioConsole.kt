@@ -224,6 +224,25 @@ fun BookingwepRadioConsole(
                         )
                     }
                     Column(horizontalAlignment = Alignment.End) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(
+                                Modifier.size(6.dp).clip(CircleShape)
+                                    .background(if (isPlaying) RadioRed else Color(0xFF687386))
+                            )
+                            Spacer(Modifier.width(5.dp))
+                            Text(
+                                when {
+                                    isTuning -> "TUNING"
+                                    isPlaying -> "LIVE"
+                                    playable -> "READY"
+                                    else -> "NO LINK"
+                                },
+                                color = if (isPlaying) RadioRed else Color(0xFF9BA5B2),
+                                fontSize = 9.sp,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 1.sp
+                            )
+                        }
                         if (sleepTimerText != null) {
                             Surface(
                                 modifier = Modifier.padding(top = 4.dp),
