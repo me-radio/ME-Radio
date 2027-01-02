@@ -2,7 +2,6 @@ package org.onedroid.radiowave.presentation.home.components
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -40,8 +39,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
-import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.graphics.Shape
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -128,7 +125,7 @@ fun BookingwepRadioConsole(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Surface(
-                    modifier = Modifier.tvFocusOutline(RoundedCornerShape(7.dp)).clickable(onClick = onNewsClick),
+                    modifier = Modifier.clickable(onClick = onNewsClick),
                     shape = RoundedCornerShape(7.dp),
                     color = RadioNavyLight,
                     border = BorderStroke(1.dp, RadioGold.copy(alpha = .75f))
@@ -137,7 +134,7 @@ fun BookingwepRadioConsole(
                         color = RadioGoldLight, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                 }
                 Surface(
-                    modifier = Modifier.tvFocusOutline(RoundedCornerShape(7.dp)).clickable(onClick = onMatchesClick),
+                    modifier = Modifier.clickable(onClick = onMatchesClick),
                     shape = RoundedCornerShape(7.dp),
                     color = RadioNavyLight,
                     border = BorderStroke(1.dp, RadioGold.copy(alpha = .75f))
@@ -148,7 +145,6 @@ fun BookingwepRadioConsole(
                 if (showScreenOffButton) {
                     Surface(
                         modifier = Modifier
-                            .tvFocusOutline(RoundedCornerShape(8.dp))
                             .clickable(onClick = onScreenOffClick),
                         shape = RoundedCornerShape(8.dp),
                         color = Color(0xFF1A2A40),
@@ -165,7 +161,7 @@ fun BookingwepRadioConsole(
                 }
                 Surface(
                     modifier = Modifier.size(36.dp)
-                        .tvFocusOutline(CircleShape)
+                        
                         .clickable(onClick = onCloseClick),
                     shape = CircleShape,
                     color = Color(0xFF1A2A40),
@@ -206,7 +202,6 @@ fun BookingwepRadioConsole(
                 ) {
                     Surface(
                         modifier = Modifier
-                            .tvFocusOutline(RoundedCornerShape(5.dp))
                             .clickable(onClick = {
                             showFavoritesOnly = !showFavoritesOnly
                             onFavoritesClick()
@@ -378,7 +373,6 @@ fun BookingwepRadioConsole(
                 val selected = selectedCategory == category
                 Surface(
                     modifier = Modifier
-                        .tvFocusOutline(RoundedCornerShape(7.dp))
                         .clickable { onCategoryClick(category) },
                     shape = RoundedCornerShape(7.dp),
                     color = if (selected) RadioGold else Color(0xFF17263B),
@@ -409,7 +403,6 @@ fun BookingwepRadioConsole(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(72.dp)
-                            .tvFocusOutline(RoundedCornerShape(11.dp))
                             .clickable(enabled = canTune) { onStationClick(station) },
                         shape = RoundedCornerShape(11.dp),
                         color = if (station.id == radio.id) Color(0xFF1C304B) else Color(0xFF111F33),
@@ -439,7 +432,7 @@ fun BookingwepRadioConsole(
                                 Text(
                                     if (isStationSaved) "★" else "☆",
                                     modifier = Modifier
-                                        .tvFocusOutline(CircleShape)
+                                        
                                         .clickable { onStationFavoriteClick(station) }
                                         .padding(start = 7.dp),
                                     color = if (isStationSaved) RadioGold else Color(0xFF8B95A4),
@@ -483,7 +476,6 @@ fun BookingwepRadioConsole(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(vertical = 3.dp)
-                            .tvFocusOutline(RoundedCornerShape(10.dp))
                             .clickable(enabled = canTune) { onStationClick(station) },
                         shape = RoundedCornerShape(10.dp),
                         color = if (station.id == radio.id) Color(0xFF1C304B) else Color(0xFF111F33),
@@ -553,7 +545,6 @@ private fun RadioControl(
     Surface(
         modifier = Modifier
             .size(width = if (compact) 43.dp else if (main) 43.dp else 37.dp, height = if (main) 43.dp else 37.dp)
-            .tvFocusOutline(RoundedCornerShape(8.dp))
             .clickable(onClick = onClick),
         shape = RoundedCornerShape(8.dp),
         color = Color.Transparent,
@@ -666,18 +657,3 @@ private fun SevenSegmentFrequency(value: String, compact: Boolean = false) {
 }
 
 
-/**
- * Visible gold focus ring for Android TV remotes and hardware-key navigation.
- * Clickable supplies the actual focus target; this modifier only highlights it.
- */
-@Composable
-private fun Modifier.tvFocusOutline(shape: Shape): Modifier {
-    var focused by remember { mutableStateOf(false) }
-    return this
-        .onFocusChanged { focused = it.isFocused }
-        .border(
-            if (focused) BorderStroke(2.dp, RadioGold)
-            else BorderStroke(0.dp, Color.Transparent),
-            shape
-        )
-}
