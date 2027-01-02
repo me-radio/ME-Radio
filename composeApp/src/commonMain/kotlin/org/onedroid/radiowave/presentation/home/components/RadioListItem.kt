@@ -65,7 +65,6 @@ fun RadioListItem(
             .clickable(
                 enabled = playable,
                 interactionSource = interactionSource,
-                indication = null,
                 onClick = onClick
             )
             .hoverable(interactionSource = interactionSource)
