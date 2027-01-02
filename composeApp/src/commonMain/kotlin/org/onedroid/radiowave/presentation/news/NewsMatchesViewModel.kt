@@ -7,7 +7,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.CancellationException
-import kotlinx.datetime.Clock
+import kotlin.time.Clock
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import org.jetbrains.compose.resources.ExperimentalResourceApi
@@ -231,7 +231,7 @@ class NewsMatchesViewModel(
         val date = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date
         val weekday = listOf("الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت", "الأحد")[date.dayOfWeek.ordinal]
         val gregorianMonths = listOf("يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر")
-        val hijri = toTabularHijri(date.toEpochDays() + 2_440_588)
+        val hijri = toTabularHijri(date.toEpochDays().toInt() + 2_440_588)
         // Fixed template: only the date numbers need normalization.
         // Skipping the pronunciation dictionary keeps the intro ready
         // instantly, even on weak TV hardware.
