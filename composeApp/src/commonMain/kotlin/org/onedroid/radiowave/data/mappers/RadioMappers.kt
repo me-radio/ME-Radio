@@ -1,6 +1,6 @@
 package org.onedroid.radiowave.data.mappers
 
-import kotlinx.datetime.Clock
+import kotlin.time.Clock
 import org.onedroid.radiowave.data.database.RadioEntity
 import org.onedroid.radiowave.data.dto.RadioSearchResponseDto
 import org.onedroid.radiowave.data.dto.MEStationDto
